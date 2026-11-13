@@ -7,13 +7,20 @@
    (eski sözleşme; gerçek SW'de location.pathname her zaman var). */
 const SW_YOL = String((self.location && self.location.pathname) || '');
 const ONEK = SW_YOL.indexOf('/pinakes/') === 0 ? 'pinakes' : 'kitaplik';
-const CACHE = ONEK + '-v137';
+const CACHE = ONEK + '-v138';
 // OCR paketi kovası (ocr.js yönetir): ~6 MB'lik tesseract paketi kullanıcı
 // ONAYIYLA bir kez iner, buraya alınır. ASSETS'e BİLEREK girmez — ilk PWA
 // kurulumunda 6 MB indirtmek yanlış olurdu. ocr.js dosyasının kendisi (küçük
 // arayüz kodu) ASSETS'te; ocr/ altındaki paket dosyaları DEĞİL.
 const OCR_KOVA = 'kk_ocr_paket_v1';
-const ASSETS = ['./index.html', './manifest.json', './icon-192.png', './icon-512.png', './senkron.js', './barkod.js', './oturum.js', './fikir.js', './katalog.js', './gorunum.js', './kart.js', './zeka.js', './fikirag.js', './rapor.js', './kapak.js', './oneri.js', './kesfet.js', './tekrar.js', './ocr.js', './bildirim.js', './zengin.js', './ses.js', './otoyedek.js', './baski.js', './veri/isbn-aralik.json', './veri/turler-yerlesik.json', './veri/turkce-adlar-yerlesik.json', './zxing.min.js', './font/cormorant-latin.woff2', './font/cormorant-latin-ext.woff2', './font/lora-latin.woff2', './font/lora-latin-ext.woff2', './font/lora-italik-latin.woff2', './font/lora-italik-latin-ext.woff2'];
+const ASSETS = ['./index.html', './manifest.json', './icon-192.png', './icon-512.png', './senkron.js', './barkod.js', './oturum.js', './fikir.js', './katalog.js', './gorunum.js', './kart.js', './zeka.js', './fikirag.js', './rapor.js', './kapak.js', './oneri.js', './kesfet.js', './tekrar.js', './ocr.js', './bildirim.js', './zengin.js', './ses.js', './otoyedek.js', './baski.js', './tani.js', './metinara.js', './minisearch.js', './veri/isbn-aralik.json', './veri/turler-yerlesik.json', './veri/turkce-adlar-yerlesik.json', './zxing.min.js', './font/cormorant-latin.woff2', './font/cormorant-latin-ext.woff2', './font/lora-latin.woff2', './font/lora-latin-ext.woff2', './font/lora-italik-latin.woff2', './font/lora-italik-latin-ext.woff2'];
+
+const GEZINME_SINIR_MS = 2500;           // v138 — gerekçe fetch dinleyicisinde
+const ONBELLEK_ISTEMCI = new Set();      // önbellekten açılmış sayfaların clientId'leri
+function istemciIsaretle(id) {
+  ONBELLEK_ISTEMCI.add(id);
+  if (ONBELLEK_ISTEMCI.size > 50) ONBELLEK_ISTEMCI.delete(ONBELLEK_ISTEMCI.values().next().value);   // tavan: eski sekmeler
+}
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -53,21 +60,75 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  e.respondWith(
-    fetch(e.request).then(res => {
-      const copy = res.clone();
-      // Önbelleğe yazamamak (kota dolu vb.) yanıtı ETKİLEMEMELİ — sessiz geçiş
-      // DOĞRU; catch'siz hali yakalanmamış promise reddi bırakıyordu.
-      caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
-      return res;
-    }).catch(() => caches.match(e.request).then(r => {
-      if (r) return r;
-      // index.html yedeği YALNIZ gezinme isteklerine. Eskiden her cache-miss'e HTML
-      // dönüyordu: çevrimdışında kapak istekleri HTML alıp onerror yolunu tetikliyordu.
-      if (e.request.mode === 'navigate') return caches.match('./index.html');
-      return new Response('', { status: 504, statusText: 'Cevrimdisi' });
-    }))
-  );
+  /* v138: gezinme isteğine (sayfanın kendisi) 2,5 sn SINIR. Eskiden ağ
+     yanıtı süresiz bekleniyordu — zayıf çekimde açılış ağın keyfine kalıyordu.
+     Sınır geçerse kayıtlı kopya açılır, ağ yanıtı gelince önbellek ARKADAN
+     güncellenir (bir sonraki açılış taze). 2,5 sn: Kaan'ın v138 görev metni;
+     web.dev "Largest Contentful Paint" iyi eşiğiyle aynı (≤ 2,5 s,
+     https://web.dev/articles/lcp). Kayıtlı kopya YOKSA (ilk ziyaret) ağ
+     beklenir — boş sayfa yerine geç açılış. Çevrimdışı: fetch hemen
+     reddedilir, eski yol (önbellek → index.html) aynen çalışır.
+
+     SÜRÜM TUTARLILIĞI: sayfa önbellekten açıldıysa o sayfanın alt
+     kaynakları (js/css/json) da ÖNBELLEKTEN verilir (ağ arkadan önbelleği
+     tazeler). Yoksa önbellekteki eski index.html ağdan gelen YENİ
+     zengin.js ile buluşabilirdi — iki sürüm aynı sayfada. Bağ istemci
+     kimliğiyle kurulur: gezinmenin resultingClientId'si = sayfanın
+     clientId'si. BİLİNEN PENCERE (v138 doğrulayıcı bulgusu): SW uyutulursa
+     ya da AYNI oturumda yeni sürüm kurulup sayfanın denetimini alırsa küme
+     boşalır; o sayfanın SONRADAN yüklediği dosyalar (minisearch.js, ocr.js,
+     zxing, veri/*.json) ağdan YENİ sürüm gelir — sayfa ise önbellekteki eski
+     HTML'le açılmıştır. v137'de bu açılışta HTML de ağdan gelirdi; pencere
+     v138 ile açıldı. Etkisi tembel modüllerle sınırlı; sayfa bir sonraki
+     açılışta tek sürüme döner. */
+  const gezinme = e.request.mode === 'navigate';
+  const onbellektenAcilan = !gezinme && e.clientId && ONBELLEK_ISTEMCI.has(e.clientId);
+  const agdanYaz = () => fetch(e.request).then(res => {
+    const copy = res.clone();
+    // Önbelleğe yazamamak (kota dolu vb.) yanıtı ETKİLEMEMELİ — sessiz geçiş
+    // DOĞRU; catch'siz hali yakalanmamış promise reddi bırakıyordu.
+    const yazim = caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
+    if (e.waitUntil) { try { e.waitUntil(yazim); } catch (h) { /* olay bitti — yazım yine sürer */ } }
+    return res;
+  });
+  const onbellek = () => caches.match(e.request, gezinme ? { ignoreSearch: true } : undefined).then(r => {
+    if (r) return r;
+    // index.html yedeği YALNIZ gezinme isteklerine. Eskiden her cache-miss'e HTML
+    // dönüyordu: çevrimdışında kapak istekleri HTML alıp onerror yolunu tetikliyordu.
+    if (gezinme) return caches.match('./index.html');
+    return undefined;
+  });
+  const yedek = () => onbellek().then(r => r || new Response('', { status: 504, statusText: 'Cevrimdisi' }));
+
+  if (onbellektenAcilan) {
+    // önbellek önce; ağ arkadan önbelleği tazeler (sonucu bu sayfaya verilmez)
+    e.respondWith(onbellek().then(r => {
+      const ag = agdanYaz().catch(() => undefined);
+      if (r) { if (e.waitUntil) { try { e.waitUntil(ag); } catch (h) { /* olay bitti */ } } return r; }
+      return ag.then(x => x || yedek());
+    }));
+    return;
+  }
+  if (!gezinme) {
+    e.respondWith(agdanYaz().catch(yedek));
+    return;
+  }
+  e.respondWith(new Promise(coz => {
+    let bitti = false;
+    const ver = (r, kaynak) => {
+      if (bitti || !r) return false;
+      bitti = true;
+      if (kaynak === 'onbellek' && e.resultingClientId) istemciIsaretle(e.resultingClientId);
+      coz(r); return true;
+    };
+    const ag = agdanYaz();
+    if (e.waitUntil) { try { e.waitUntil(ag.catch(() => {})); } catch (h) { /* olay bitti */ } }
+    const zaman = setTimeout(() => {
+      onbellek().then(r => { ver(r, 'onbellek'); }, () => {});   // kopya yoksa ağ beklenmeye devam
+    }, GEZINME_SINIR_MS);
+    ag.then(r => { clearTimeout(zaman); ver(r, 'ag'); },
+      () => { clearTimeout(zaman); yedek().then(r => ver(r, 'onbellek')); });
+  }));
 });
 
 /* ---------- push bildirimi (bildirim.js ile ortak sözleşme) ----------

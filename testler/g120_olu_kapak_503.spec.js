@@ -260,7 +260,7 @@ test.describe('G120 ölü kapak + 503 dayanıklılığı (v128)', () => {
     await rafAc(page);
     await ayarlarAc(page);
     await expect(page.locator('#ayBolumZengin [data-act="zgo-denetle"]')).toHaveCount(1);
-    await expect(page.locator('#ortuAyar .ay-bolum')).toHaveCount(9);
-    await expect(page.locator('#ortuAyar .kicker')).toHaveCount(9);
+    await expect(page.locator('#ortuAyar .ay-bolum')).toHaveCount(10);   // v138: + Tanı (bilinçli yeni bölüm, g48 envanterinde)
+    await expect(page.locator('#ortuAyar .kicker')).toHaveCount(10);
   });
 });

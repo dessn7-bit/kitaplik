@@ -160,7 +160,7 @@ test.describe('G111 yazar varyantı + kapak yedeği kapısı (v118)', () => {
     /* Bölüm envanteri g48'in değişmezi (#ortuAyar kapsamı, 9 bölüm); burada
        yalnız "yeni bölüm AÇILMADI" tekrar doğrulanır — belge geneli seçici
        ayarlar dışındaki .ay-bolum'ü de sayardı. */
-    await expect(page.locator('#ortuAyar .ay-bolum')).toHaveCount(9);
+    await expect(page.locator('#ortuAyar .ay-bolum')).toHaveCount(10);   // v138: + Tanı (bilinçli yeni bölüm, g48 envanterinde)
   });
 
   test('K) denetim penceresi grupları listeler; boşken dürüst mesaj verir', async ({ page }) => {

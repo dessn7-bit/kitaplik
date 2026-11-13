@@ -44,7 +44,7 @@ test.describe('G86 Pinakes — görünen ad', () => {
     await expect(page.locator('#hkHakkinda'), 'adın kaynağı bir cümleyle anlatılır')
       .toContainText('Kallimakhos');
     /* g48 kilitleri bozulmadı: Hakkında dipnotu kicker/ay-bolum SAYMAZ */
-    expect(await page.locator('#ortuAyar .kicker').count(), '9 bölüm kickerı aynı').toBe(9);   // v104: Okuma tipografisi
+    expect(await page.locator('#ortuAyar .kicker').count(), '10 bölüm kickerı aynı').toBe(10);   // v104: Okuma tipografisi · v138: Tanı
   });
 
   test('(b) manifest: ad/alt başlık yeni; start_url ve scope AYNEN, id alanı YOK', async ({ page }) => {

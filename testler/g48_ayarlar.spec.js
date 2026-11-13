@@ -111,7 +111,7 @@ test.describe('G48 Ayarlar penceresi — Ciltli', () => {
           altin: c.color === altin, uyari: c.color === uyari };
       });
     });
-    expect(k.length, '9 bölüm kicker\'ı').toBe(9);   // v63: Zenginleştir · v104: Okuma tipografisi
+    expect(k.length, '10 bölüm kicker\'ı').toBe(10);   // v63: Zenginleştir · v104: Okuma tipografisi · v138: Tanı
     for (const x of k) {
       expect(x.versal, x.metin).toBe('uppercase');
       expect(x.aralik, x.metin + ' harf aralığı').toBeGreaterThan(0.5);
@@ -134,7 +134,7 @@ test.describe('G48 Ayarlar penceresi — Ciltli', () => {
        Aktarım YÖNE göre ikiye ayrıldı (Dışa/İçe); Zenginleştir + Katalog
        araçları birleşti (ikisi de toplu zenginleştirme koşucusuydu). */
     expect(sira).toEqual(['ayBolumGorunum', 'ayBolumTipografi',
-      'ayBolumSenkron', 'ayBolumHatirlatma', 'ayBolumDepolama',
+      'ayBolumSenkron', 'ayBolumHatirlatma', 'ayBolumDepolama', 'ayBolumTani',   // v138: Tanı "Bu cihaz"da
       'ayBolumDisa', 'ayBolumIce', 'ayBolumZengin', 'ayBolumTehlike']);
     /* Grup kimliği + sırası. "Kapalı açılır" iddiası BURADA KURULAMAZ: ortak
        ayarlarAc yardımcısı grupları açıyor (v106 öncesi yüzlerce vakanın

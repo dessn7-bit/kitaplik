@@ -10,6 +10,12 @@
    window.__KK_IZ = true denince konuşur. Ayarlar'da düğmesi BİLEREK yok:
    normal kullanıcıda hiçbir şey değişmesin. */
 function _iz(yer, e){ if(window.__KK_IZ) console.warn('[kk]', yer, e); }
+/* v138 TANI TAMPONU: yakalanmayan hata/red tani.js yüklenene kadar burada
+   birikir (çekirdek betiğin açılış hataları da kayda girsin). tani.js tamponu
+   boşaltır ve null yapar; sonrası doğrudan tani.js'in dinleyicisine gider. */
+window.__taniTampon = [];
+window.addEventListener('error', function(e){ if(window.__taniTampon) window.__taniTampon.push({ t:'hata', o:e }); });
+window.addEventListener('unhandledrejection', function(e){ if(window.__taniTampon) window.__taniTampon.push({ t:'red', o:e }); });
 /* Tema ilk boyamadan ÖNCE uygulanır (aksi halde açık tema bir an yanıp söner).
    Tercih: acik | karanlik | sistem (varsayılan). data-tema ÇÖZÜLMÜŞ değeri taşır. */
 (function(){
@@ -459,6 +465,30 @@ header{position:sticky;top:0;z-index:20;background:linear-gradient(var(--bg) 70%
 .zar-btn{flex:0 0 40px;background:transparent;border:1px solid var(--kontur);border-radius:var(--r-md);
   color:var(--muted);display:flex;align-items:center;justify-content:center}
 .zar-btn:active{transform:rotate(20deg) scale(.9)}
+/* v138 METİN ARAMA (mt-): seçenek arama kutusunun ALTINDA, yalnız Kütüphane'de
+   ve kutuda yazı varken (ya da mod açıkken) görünür — boş başlık büyümez. */
+.mt-secenek{display:flex;margin-top:6px}
+.mt-secenek[hidden]{display:none}
+.mt-anahtar{background:transparent;border:1px solid var(--kontur);border-radius:var(--r-sm);color:var(--muted);
+  font-size:.8rem;min-height:32px;padding:4px 12px;display:inline-flex;align-items:center;gap:8px}
+.mt-anahtar::before{content:'';width:12px;height:12px;border:1.5px solid currentColor;border-radius:3px;flex:0 0 12px}
+.mt-anahtar.mt-acik{color:var(--brass);border-color:var(--brass)}
+.mt-anahtar.mt-acik::before{background:currentColor;box-shadow:inset 0 0 0 2px var(--bg)}
+.mt-satir{display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;background:transparent;border:none;
+  border-bottom:1px solid var(--cizgi);border-radius:0;padding:12px 0;color:inherit;min-width:0}
+.mt-kitap{font-family:var(--serif);font-size:calc(1rem * var(--tipo-bas,1));font-weight:var(--tipo-basfw,600);overflow-wrap:anywhere}
+.mt-yazar{font-family:var(--sans,inherit);font-weight:400;font-size:.8rem;color:var(--muted)}
+.mt-bolum{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--brass)}
+.mt-cumle{font-size:.88rem;line-height:1.5;color:var(--ink,inherit);overflow-wrap:anywhere}
+.mt-isaret{background:color-mix(in srgb,var(--brass) 26%,transparent);color:inherit;border-radius:2px;padding:0 1px}
+.mt-durum{padding:24px 0;color:var(--muted);font-size:.9rem}
+.mt-ara-baslik{margin:18px 0 2px;font-size:.75rem;color:var(--muted);letter-spacing:.04em}
+.mt-vurgu{outline:2px solid var(--brass);outline-offset:4px;transition:outline-color 1.5s}
+/* v138 TANI listesi (tn-) */
+.tn-liste{list-style:none;margin:8px 0 0;padding:0;max-height:260px;overflow-y:auto}
+.tn-satir{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-bottom:1px solid var(--cizgi);font-size:.8rem;min-width:0}
+.tn-ust,.tn-yer{color:var(--muted);font-size:.72rem;overflow-wrap:anywhere}
+.tn-mesaj{overflow-wrap:anywhere;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.75rem}
 
 /* Çip satırları tek satır kalır (işlev korunur), taşma yatay kaydırmayla gezilir.
    Kaydırma İŞARETİ: kenarda içerik varken o kenar maskeyle soldurulur
@@ -511,6 +541,18 @@ header{position:sticky;top:0;z-index:20;background:linear-gradient(var(--bg) 70%
   border:none;box-shadow:none;border-radius:0;border-bottom:1px solid var(--cizgi);
   overflow:hidden;text-align:left;width:100%;padding:12px 0}
 .kart:active{background:color-mix(in srgb,var(--paper) 7%,transparent)}
+/* v138: uzun listede ekran dışındaki kartlar çizilmez (content-visibility).
+   contain-intrinsic-size "auto <ölçü>": çizilmemiş kartın yer tutucu boyu;
+   bir kez çizilen kart kendi gerçek boyunu hatırlar. Ölçü ve önce/sonra
+   süreleri v138 raporunda (450 kart, işlemci 4× yavaş). Yeniden çizimde
+   kaydırma konumu listeCiz'in çapa düzeltmesiyle korunur. */
+/* Yer tutucu boyları ÖLÇÜLDÜ (23 Eylül 2026 yedeği, 299 kart, 412 px):
+   liste medyan 98,8 (p90 119,7) · yoğun hepsi 53 · ızgara medyan 223,8 (min
+   207,4). Tek değer (99) ızgarada sona kaydırmayı bozdu: g37 D4'te son satır
+   FAB'ın altında kaldı — düzen başına ayrı değer. */
+#liste > .kart{content-visibility:auto;contain-intrinsic-block-size:auto 99px}
+#liste.yogun > .kart{contain-intrinsic-block-size:auto 53px}
+#liste.izgara > .kart{contain-intrinsic-block-size:auto 224px}
 /* Kapaksız kitap (v42): renkli sırt/baş-harf dili emekli — kapak levhası içinde
    kesikli çerçeve (p-bos) "kapak yok" der; ad zaten satırın kendisinde. */
 .plate.p-mini{width:44px;height:64px;border-width:4px}
@@ -1519,6 +1561,11 @@ nav{position:fixed;bottom:0;left:0;right:0;z-index:30;display:flex;
     <button class="on-ac-btn" data-act="sekme" data-v="kesfet" title="Ne okusam? Sana göre öneriler"
       aria-label="Ne okusam? Kişisel okuma önerileri — Keşfet"><svg class="ikon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.8 17.6h4.4"/><path d="M10.4 20.4h3.2"/><path d="M8.6 14.8C7 13.6 6 11.9 6 10c0-3.3 2.7-5.9 6-5.9s6 2.6 6 5.9c0 1.9-1 3.6-2.6 4.8-.5.4-.9 1-.9 1.7H9.5c0-.7-.4-1.3-.9-1.7z"/></svg></button>
   </div>
+  <!-- v138 (metinara.js): arama kutusunun seçeneği. Mantık ve görünürlük
+       metinara.js'te; kapalıyken arama bugünkü gibi ad/yazar/etiket arar. -->
+  <div class="mt-secenek" id="mtSecenek" hidden>
+    <button class="mt-anahtar" id="mtModDugme" data-act="mt-mod" aria-pressed="false">Özetlerde ve notlarda ara</button>
+  </div>
 </header>
 
 <!-- ===== ANA SAYFA (as-) =====
@@ -1771,6 +1818,20 @@ nav{position:fixed;bottom:0;left:0;right:0;z-index:30;display:flex;
                etmiyor, kontur düğme yeter; kapak silmesi tehlike renginde çünkü
                fotoğraf geri gelmez. Düğme paket yokken gizli (ocr.js yönetir). -->
           <button class="btn btn-cerceve" data-act="oc-paket-sil" hidden>Paketi sil</button>
+        </div>
+      </section>
+      <!-- v138 TANI (tani.js, tn- ad alanı): yalnız bu cihazda tutulan hata kaydı.
+           Ağa hiçbir şey gitmez; kişisel veri yazılmaz (tani.js başındaki sözleşme). -->
+      <section class="ay-bolum" id="ayBolumTani">
+        <div class="ay-bolum-bas"><span class="kicker">Tanı</span></div>
+        <p class="ay-not">Uygulamada beklenmedik bir hata olursa burada iz bırakır: zaman, sürüm, hata
+      mesajı, dosya ve satır, hangi ekranda olduğu. Kayıt <b>yalnız bu cihazda</b> durur, kimseye
+      gönderilmez; kitap adı, özet ya da oda kodu yazılmaz. Bir sorunu anlatırken dosyayı paylaşabilirsin.</p>
+        <div class="kp-depo-satir" id="tnSayi">Kayıtlı hata yok.</div>
+        <ul class="tn-liste" id="tnListe"></ul>
+        <div class="ay-eylem">
+          <button class="btn btn-cerceve" data-act="tn-disa">Tanıyı dışa aktar</button>
+          <button class="btn btn-cerceve" data-act="tn-temizle">Kaydı temizle</button>
         </div>
       </section>
       </details>
@@ -2508,6 +2569,10 @@ function depoYukle(){
 function depoKaydet(){
   /* dönüş: yazım başarılı mı — senkron sarmalayıcısı parmak izini yalnız
      başarılı yazımdan sonra kalıcılaştırır (kota uyumsuzluğu, M4b) */
+  /* v138: not ekleme/silme/düzenleme ve kitap silme depoKaydet'ten geçer —
+     metin dizini açıksa imza farkıyla yalnız değişen kitap yenilenir
+     (dizin kapalıysa çağrı hiçbir iş yapmaz). */
+  if(window.__mt) window.__mt.degisti();
   try{ localStorage.setItem(DEPO, JSON.stringify(veri)); kotaUyariGizle(); return true; }
   catch(e){ kotaUyariGoster(); return false; }
 }
@@ -2655,6 +2720,9 @@ function ozBellekKoy(id, m, g, o, ek){
     c: Array.isArray(e.c) ? e.c : [], k: String(e.k || ''), s: String(e.s || ''), d: String(e.d || ''),
     cx: ozCxSade(e.cx, m, o) });
   ozetKatli.set(String(id), katla((m || '') + (o ? '\n' + o : '')));
+  /* v138: özet/ontoloji metnine giden HER yol buradan geçer (kullanıcı yazımı,
+     senkron, içe aktarım, göç) — metin dizini açıksa yalnız bu kitap yenilenir. */
+  if(window.__mt) window.__mt.degisti(id);
 }
 /* IDB kaydı: m, g, o DAİMA (v81 biçimiyle geriye uyumlu); c/k/s/d yalnız doluysa. */
 function ozKayitIdb(m, g, o, ek){
@@ -3900,16 +3968,71 @@ function rafUstCiz(){
 }
 
 /* ---------- liste ---------- */
+/* v138 AD SIRASI: rakamlı adlar sayı değeriyle sıralanır ("39, 50, 80, 1200,
+   1984" — localeCompare onları harf harf karşılaştırıp "1200, 1984, 39"
+   diziyordu). Harf sırası localeCompare(…,'tr') ile AYNI (varsayılan
+   duyarlılık 'variant'); yalnız numeric eklendi. Tek nesne: Collator kurmak
+   pahalı, compare çağrısı ucuz (MDN Intl.Collator — "büyük dizileri
+   sıralarken Collator nesnesi oluşturup compare kullanın"). */
+const AD_SIRA = new Intl.Collator('tr', { numeric: true });
+/* v138 KAYDIRMA ÇAPASI: liste yeniden çizilince (innerHTML) kartlar yeni
+   doğar; content-visibility yüzünden ekran üstündeki kartlar önce yer
+   tutucu boyunda gelir ve kaydırma konumu başka kitaba kayardı. Çizimden
+   önce ekranın tepesindeki kart + ekrana uzaklığı not edilir, çizimden sonra
+   aynı kart aynı yere getirilir. Liste en üstteyse hiçbir şey yapılmaz. */
+function listeCapaAl(kap){
+  if(durum.sekme !== 'raf' || window.scrollY < 1) return null;
+  const ust = (document.querySelector('header') || {}).offsetHeight || 0;
+  for(const el of kap.children){
+    if(!el.classList.contains('kart')) continue;
+    const r = el.getBoundingClientRect();
+    if(r.bottom > ust) return { id: el.dataset.id, y: r.top };
+  }
+  return null;
+}
+function listeCapaKoy(kap, capa){
+  if(!capa) return;
+  const el = kap.querySelector('.kart[data-id="' + (window.CSS && CSS.escape ? CSS.escape(capa.id) : capa.id) + '"]');
+  if(!el) return;
+  const duzelt = () => {
+    const fark = el.getBoundingClientRect().top - capa.y;
+    if(Math.abs(fark) >= 1) window.scrollBy(0, fark);
+    return window.scrollY;
+  };
+  /* İlk düzeltme çizimden hemen sonra; ardından görünür alanın çevresindeki
+     kartlar gerçek boylarıyla çizilince (bir-iki kare sonra) çapa yeniden
+     yerine konur. Ölçüm (450 kart, 412 px): yalnız ilk düzeltmeyle tepe kart
+     3 kart kayıyordu. Kullanıcı bu arada kaydırdıysa (scrollY değiştiyse)
+     düzeltme bırakılır — elle kaydırma ezilmez. */
+  let son = duzelt(), tur = 0;
+  const izle = () => {
+    if(!el.isConnected || window.scrollY !== son || ++tur > 4) return;
+    son = duzelt();
+    requestAnimationFrame(izle);
+  };
+  requestAnimationFrame(izle);
+}
+/* v138: raf süzgeçleri (durum çipi, etiket, sahiplik) tek yerde — liste VE
+   metin araması (metinara.js) aynı kuralla süzer. Davranış listeCiz'in
+   eski satırlarıyla birebir. */
+function rafSuzgec(k){
+  const durumUy = durum.filtre === 'hepsi' ? true
+    : durum.filtre === 'puansiz' ? (k.durum === 'bitti' && !k.puan && !k.puanYok)
+    : durum.filtre === 'ozetsiz' ? (k.durum === 'bitti' && !k.ozetVar)   // sanal süzgeç (puansiz emsali)
+    : k.durum === durum.filtre;
+  const etiketUy = !durum.etiket || (k.etiketler||[]).includes(durum.etiket);
+  const sahiplikUy = durum.sahiplikFiltre === 'hepsi' || (k.sahiplik || 'sahip') === durum.sahiplikFiltre;
+  return { durumUy, etiketUy, sahiplikUy, hepsi: durumUy && etiketUy && sahiplikUy };
+}
 function listeCiz(){
   rafUstCiz();
   const kap = document.getElementById('liste');
+  /* v138: "Özetlerde ve notlarda ara" açıkken liste yerine metin sonuçları
+     (metinara.js). Mod kapalıyken bu satır hiçbir şey yapmaz. */
+  if(durum.arama && window.__mt && window.__mt.aktif()){ window.__mt.ciz(); return; }
   const q = katla(durum.arama);
   let ks = veri.kitaplar.filter(k => {
-    const durumUy = durum.filtre === 'hepsi' ? true
-      : durum.filtre === 'puansiz' ? (k.durum === 'bitti' && !k.puan && !k.puanYok)
-      : durum.filtre === 'ozetsiz' ? (k.durum === 'bitti' && !k.ozetVar)   // sanal süzgeç (puansiz emsali)
-      : k.durum === durum.filtre;
-    const etiketUy = !durum.etiket || (k.etiketler||[]).includes(durum.etiket);
+    const { durumUy, etiketUy } = rafSuzgec(k);
     /* ozet aramada (M3/v80): "varoluş" yazınca özetinde geçen kitap da çıkar.
        Metin artık kitapta değil — __ozet bellek dizininin KATLANMIŞ kopyası
        taranır (242 uzun özette 6,3 ms ölçüldü; sorgu başına katla maliyeti
@@ -3919,7 +4042,7 @@ function listeCiz(){
        tablosunda yaşar. */
     const metin = katla(k.ad + ' ' + (k.adTr||'') + ' ' + (k.yazar||'') + ' ' + (k.yayinevi||'') + ' ' + (k.raf||'')
       + ' ' + (k.cevirmen||'') + ' ' + (k.seri||'') + ' ' + (k.etiketler||[]).join(' '));
-    const sahiplikUy = durum.sahiplikFiltre === 'hepsi' || (k.sahiplik || 'sahip') === durum.sahiplikFiltre;
+    const sahiplikUy = rafSuzgec(k).sahiplikUy;
     return durumUy && etiketUy && sahiplikUy &&
       (!q || metin.includes(q) || window.__ozet.okuKatli(k.id).includes(q));
   });
@@ -3939,8 +4062,8 @@ function listeCiz(){
       return B.localeCompare(A);
     },
     eklenme:(a,b) => (b.eklenme||0) - (a.eklenme||0),
-    baslik:(a,b) => a.ad.localeCompare(b.ad,'tr'),
-    yazar:(a,b) => (a.yazar||'').localeCompare(b.yazar||'','tr') || a.ad.localeCompare(b.ad,'tr'),
+    baslik:(a,b) => AD_SIRA.compare(a.ad, b.ad),
+    yazar:(a,b) => AD_SIRA.compare(a.yazar||'', b.yazar||'') || AD_SIRA.compare(a.ad, b.ad),
     puan:(a,b) => (b.puan||0) - (a.puan||0),
     sayfa:(a,b) => (b.sayfa||0) - (a.sayfa||0)
   }[durum.sirala];
@@ -3972,6 +4095,7 @@ function listeCiz(){
     return;
   }
 
+  const capa = listeCapaAl(kap);
   kap.innerHTML = ks.map(k => {
     const rSinif = { okunuyor:'r-okunuyor', bitti:'r-bitti', okunacak:'r-okunacak', yarim:'r-yarim' }[k.durum];
     let ilerlemeHtml = '';
@@ -4006,6 +4130,7 @@ function listeCiz(){
     </button>`;
   }).join('');
   ktPlateHata(kap);
+  listeCapaKoy(kap, capa);
 }
 
 function etiketFiltreDoldur(){
@@ -4882,7 +5007,7 @@ function detayAc(id){
   let seriHtml = '';
   if(k.seri){
     const seridekiler = veri.kitaplar.filter(x => x.seri === k.seri)
-      .sort((a,b) => (a.ciltNo||999) - (b.ciltNo||999) || a.ad.localeCompare(b.ad,'tr'));
+      .sort((a,b) => (a.ciltNo||999) - (b.ciltNo||999) || AD_SIRA.compare(a.ad, b.ad));
     const ciltler = seridekiler.map(x => x.ciltNo).filter(n => n > 0);
     // Yalnız SAHİP OLUNAN en küçük ve en büyük cilt arasındaki boşlukları bildir:
     // seriye 3. ciltten başlamak eksiklik değildir, 3,4,6 → yalnız 5 eksiktir.
@@ -6139,7 +6264,7 @@ function notlariMdUret(sadeceAlinti){
   const aylar = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
   const bl = [], simdi = new Date();
   let alintiSay = 0, notSay = 0, kitapSay = 0, ozetSay = 0;
-  const siraliKitaplar = veri.kitaplar.slice().sort((a,b) => a.ad.localeCompare(b.ad,'tr'));
+  const siraliKitaplar = veri.kitaplar.slice().sort((a,b) => AD_SIRA.compare(a.ad, b.ad));   // v138: rakamlı adlar sayı sırasıyla
   for(const k of siraliKitaplar){
     const notlar = (k.notlar||[]).filter(n => sadeceAlinti ? n.tip === 'alinti' : true);
     /* ÖZET md'de (M3 KARARI): ayrı dosya DEĞİL, aynı dosyada kitap başlığının
@@ -6837,6 +6962,7 @@ function temaDugmeleriCiz(){
 function sekmeGorunum(s){
   document.getElementById('aramaSatiri').style.display = s === 'raf' ? 'flex' : 'none';
   document.querySelector('.fab').style.display = s === 'raf' ? 'flex' : 'none';
+  if(window.__mt) window.__mt.secenekTazele();   // v138: seçenek yalnız Kütüphane'de
 }
 /* gecmiseYaz (v120): YALNIZ kullanicinin kendi baslattigi gecisler gecmise
    girer. Acilis, derin baglanti ve bildirim yollari false gecer - yoksa
@@ -7720,6 +7846,7 @@ document.addEventListener('click', e => {
           turRed: veri.turRed || {},   // v66: tür redleri de kişisel tercihtir, korunur
           turRedGeri: veri.turRedGeri || {} };   // v91: defterden çıkarmalar da tercih
         if(window.__kapak) window.__kapak.hepsiniSil(true); // kapak fotoğrafları da yetim kalmasın
+        if(window.__mt) window.__mt.temizle();   // v138: metin dizini özet/not metninin kopyası — o da gider
         depoKaydet(); hepsiniCiz(); toast('Kütüphane boşaltıldı — hedeflerin duruyor');
       }
       break;
@@ -7882,6 +8009,9 @@ geriKur();
      alanlarını dışlaması (senkron.js v6): otomatik zamanlama hiçbir yolda damga
      üretmez (v3 dersi: bayat cihaz günceli ezer). Sıra, açılış zamanlamasının
      senkronun ilk damga turundan önce bitmesi için korunur. -->
+<!-- v138: tani.js eklentilerin EN BAŞINDA — eklenti açılış hataları doğrudan kayda girer
+     (çekirdek betiğin hataları head'deki tamponda bekler). -->
+<script src="./tani.js"></script>
 <script src="./tekrar.js"></script>
 <script src="./senkron.js"></script>
 <script src="./barkod.js"></script>
@@ -7902,6 +8032,9 @@ geriKur();
 <script src="./ses.js"></script>
 <script src="./otoyedek.js"></script>
 <script src="./baski.js"></script>
+<!-- v138: metin araması. minisearch.js BURADA YÜKLENMEZ — ilk metin aramasında
+     metinara.js kendisi ekler (açılış maliyeti sıfır). -->
+<script src="./metinara.js"></script>
 <!-- Ana Sayfa'nın ikinci çizimi. İlk çizim (hepsiniCiz) eklentilerden ÖNCE
      koşuyor: o anda window.__tekrar / __oneri / __oturum henüz yok, bu yüzden
      "Bugün" ve "Sıradaki" bölümleri eksik kalırdı. Betikler eşzamanlı

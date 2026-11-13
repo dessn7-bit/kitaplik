@@ -258,7 +258,8 @@ function swKur(ayar) {
       return { clone: () => ({ govde: 'ag-yaniti' }), govde: 'ag-yaniti', tip: 'ag' };
     },
     Response: class { constructor(g, o){ this.govde = g; Object.assign(this, o || {}); } },
-    URL, console
+    /* v138: gezinme isteğinde 2,5 sn sınır zamanlayıcısı (g138-C sınar) */
+    URL, console, setTimeout, clearTimeout
   };
   vm.createContext(ctx);
   vm.runInContext(kod, ctx);

@@ -57,6 +57,12 @@ koşar (temiz localStorage), service worker **engellidir** (`serviceWorkers:'blo
 | g127_baski_denetimi | baski.js (v137): ISBN öneki ↔ yayınevi (çoğunluk kullanıcının kayıtlarından; aralık tablosu veri/isbn-aralik.json), yıl ↔ ISBN dönemi, kapak ↔ ISBN; denetim kayıt değiştirmez ve ağa çıkmaz; kendi ISBN'iyle kapak tazeleme (bulunamayınca eski kapak durur) + geri al; 551/320 px |
 | g128_otomatik_yedek | otoyedek.js (v137): günlük kopya, değişiklik yokken kopya yok, 7 gün + 4 hafta döndürme, işlem öncesi kopya, geri yükleme yalnız tam-değiştirme önizlemesinden, kk_geri_v1 Geri al regresyonu, persist() yalnız düğmeyle |
 
+| g138_metin_arama | v138: metinara.js özet/ontoloji/not kelime araması (dört örnek arama, yumuşama kuralı + bilinen yanlış eşleşme "kanat→Kanada", İ/ı, tek kitap güncelleme + IDB'den yükleme, ad/yazar araması değişmedi, ilgili sekmeye gitme, açılışta yük yok, kaçış, 551/320 px) · tani.js hata kaydı (yakalama, kişisel veri yok, 200 sınırı, erken tampon, Ayarlar ▸ Tanı, dışa aktarma) · sw.js gezinme 2,5 sn sınırı (vm sandbox + GERÇEK service worker: yavaş ağ, çevrimdışı, güncelleme akışı) · rakamlı ad sıralaması · content-visibility + kaydırma çapası · senkron şeması değişmedi |
+
+`testler/g138_hata_uret.js`: g138-B'nin hatayı gerçek bir dosyadan fırlatmak için yüklediği yardımcı (uygulama yüklemez).
+g138-C7 service worker güncellemesini sınarken uygulamanın kopyasını `test-results/g138/sw_kopya` altına alır
+ve kendi geçici sunucusundan servis eder (Playwright SW betik güncellemesini route ile yakalayamıyor).
+
 `agTaklit` ayarı `olKapak` (v137): `page.__agAyar.olKapak = url => 200 | 404 | 'hata'` — Open Library kapak
 adresine verilecek yanıt; ayar yokken her kapak 200 döner (eski davranış).
 
