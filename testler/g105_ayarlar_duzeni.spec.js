@@ -148,7 +148,11 @@ test.describe('G105 ayarlar düzeni', () => {
        eski düğmelerden biri geri sızarsa bu iddia kırılır. */
     const ice = await page.evaluate(() =>
       [...document.querySelectorAll('#ayBolumIce [data-act]')].map(e => e.dataset.act));
-    expect(ice.sort()).toEqual(['dy-sec', 'zg-adtr-hazir', 'zg-tur-hazir']);
+    /* v137: otomatik yedekler (oy-) aynı bölümde. Bunlar DOSYA GİRİŞİ değil —
+       cihazdaki kopyaların listesi (satır başına oy-yukle, kopya sayısına göre
+       değişir) ve kalıcı depolama düğmesi. Giriş kilidi oy- dışındakilerde aynen. */
+    expect(ice.filter(a => a.indexOf('oy-') !== 0).sort()).toEqual(['dy-sec', 'zg-adtr-hazir', 'zg-tur-hazir']);
+    expect(ice.filter(a => a.indexOf('oy-') === 0 && a !== 'oy-yukle')).toEqual(['oy-kalici']);
     /* Katalog araçları Zenginleştir'e katıldı; yuvası KORUNDU (eklentiler oraya yazıyor) */
     await expect(page.locator('#ayBolumZengin #ayYuvaKatalog')).toHaveCount(1);
     await expect(page.locator('#ayBolumZengin [data-act="seri-ac"]')).toHaveCount(1);

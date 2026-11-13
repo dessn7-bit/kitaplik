@@ -832,6 +832,25 @@
        görünür, hiçbir şey sessizce boş kalmaz.
      İstek bütçesi: ISBN'li kayıtta 1 (isbn:) + en çok 2 (tür/kapak için başlık);
      ISBN'siz kayıtta eskisi gibi ≤2. */
+  /* v137 — KENDİ ISBN'İYLE KAPAK (baski.js "yanlış baskı kapağı" tazelemesi).
+     Mevcut zincirin YALNIZ ISBN anahtarlı halkaları: Google Books `isbn:`
+     sorgusu, sonra 1000Kitap /isbn. Başlık aramasına ve worker /ara yedeğine
+     BİLEREK düşmez — onlar esere bakar, baskıya değil; amaç tam da başka
+     baskının kapağından kurtulmak. Dönüş: { kapak, kaynak, agSorunu }.
+     agSorunu: Google'a ulaşılamadı (yanıt "yok" değil "ölçülemedi"). */
+  async function kapakIsbnIle(isbn){
+    const t = String(isbn || '').replace(/[^0-9Xx]/g, '');
+    if(!t) return { kapak: '', kaynak: '', agSorunu: false };
+    let agSorunu = false;
+    try{
+      const kpk = kapakAdayBul(await gbSor('isbn:' + t));
+      if(kpk) return { kapak: kpk, kaynak: 'Google Books', agSorunu: false };
+    }catch(e){ agSorunu = true; }
+    const wk = await workerIsbnSessiz(t);
+    const c = wk ? ciltWorker(wk) : null;
+    if(c && c.kapak && !plaseboKapak(c.kapak)) return { kapak: kapakTemizle(c.kapak), kaynak: '1000Kitap', agSorunu: false };
+    return { kapak: '', kaynak: '', agSorunu };
+  }
   const KUNYE = ['isbn', 'yayinevi', 'yil', 'sayfa'];
   async function kitapSorgula(k){
     const eksikler = ALANLAR.filter(a => alanBos(k, a));
@@ -1837,6 +1856,7 @@
   function iceUygula(){
     const plan = icePlan;
     if(!plan) return;
+    window.__otoYedek && window.__otoYedek.islemOncesi('toplu düzeltme (dosyadan)');   // v137: yazımdan ÖNCE yerel kopya (eşzamanlı yakalar)
     /* v80: özet planı AYRI async dala — tur/adTr yolu aşağıda BİREBİR eski
        senkron gövde (g56 toast zamanlaması değişmesin) */
     if(plan.cfg === ICE_OZET){ iceUygulaOzet(plan); return; }
@@ -2511,6 +2531,10 @@
     plan.calisiyor = true;
     const y = plan.y;
     const geri = plan.kaynak === 'geri';
+    /* v137: otomatik yerel yedek (otoyedek.js) — kk_geri_v1 anlık kopyasından
+       AYRI ve ona EK: kopya eşzamanlı yakalanır (await YOK → bu yolun zamanlaması
+       ve kk_geri_v1 davranışı birebir eski), IDB yazımı arkada sürer. */
+    window.__otoYedek && window.__otoYedek.islemOncesi(geri ? 'geri alma / yedekten yükleme' : 'tam değiştirme');
     const taze = kyPlanKur(y, geri ? plan.ozetZorla : null);
     const canli = new Set(y.kitaplar.map(r => String(r.id)));
     const ozetGirisler = kyOzetGirisleri(y, canli, geri ? plan.ozetZorla : null);
@@ -2601,6 +2625,49 @@
     const govde = { surum: kopya.surum || kyYedekSurum(), ...kopya.veri, ozetler: kopya.ozetler || {} };
     kyBaslat(govde, { kaynak: 'geri', dosyaAdi: '', kopyaTarihi: kopya.tarih,
       ozetZorla: Array.isArray(kopya.ozetYazilan) ? kopya.ozetYazilan : [] });
+  }
+
+  /* v137 — OTOMATİK YEDEKTEN GERİ YÜKLEME (otoyedek.js çağırır).
+     Yeni boru YOK: yedek gövdesi "Geri al" ile AYNI yoldan girer (gevşek
+     doğrulama → önizleme: eklenecek / güncellenecek / silinecek → onay →
+     kk_geri_v1 anlık kopyası → yazım). Önizlemesiz yazım yolu yoktur.
+     ÖZETLER: yedek "o tarihteki hâl"dir — yedekte KAYDI OLAN ve bugünkünden
+     FARKLI özetler zorla listesine girer; yedekten sonra yazılmış (yedekte
+     kaydı olmayan) özete dokunulmaz (damga kapısı olsaydı
+     bugünkü taze damga yedeği yenerdi, özet geri dönmezdi). Yazımdan önce
+     alınan kk_geri_v1 kopyası bugünkü özetleri de taşır → "Geri al" döndürür.
+     EMNİYET: yedekte "ozetler" alanı hiç yoksa zorla listesi BOŞ kalır (eksik
+     alan, "özet yok" diye okunup yerel özetleri söndürmesin). */
+  function kyOzetFarki(govde){
+    if(!window.__ozet || !window.__ozet.hepsiDisa) return [];
+    const yo = govde.ozetler;
+    if(!yo || typeof yo !== 'object' || Array.isArray(yo)) return [];
+    const yerel = window.__ozet.hepsiDisa();
+    const canli = new Set((govde.kitaplar || []).map(k => String(k && k.id)));
+    const cek = o => JSON.stringify(Object.keys(o || {}).filter(a => a !== 'g').sort().map(a => [a, o[a]]));   // damga hariç içerik
+    const fark = [];
+    for(const id of new Set(Object.keys(yo).concat(Object.keys(yerel)))){
+      if(!canli.has(String(id))) continue;
+      /* Yedekte HİÇ kaydı olmayan özet (yedekten SONRA yazılmış) zorlanmaz:
+         zorlansaydı boş metinle söndürülürdü. Geri yükleme özet SİLMEZ. */
+      if(!Object.prototype.hasOwnProperty.call(yo, id)) continue;
+      /* Yedekteki kayıt BOŞSA (silinmiş özetin mezarı) da zorlanmaz: zorlansaydı
+         sonradan yazılan özet boş metinle söndürülür, önizleme de bunu "geri
+         gelecek" diye sunardı (doğrulayıcı bulgusu, v137). */
+      if(!(yo[id] && (yo[id].m || yo[id].o))) continue;
+      if(Object.prototype.hasOwnProperty.call(yerel, id) && cek(yo[id]) === cek(yerel[id])) continue;
+      fark.push(String(id));
+    }
+    return fark;
+  }
+  async function kyYedektenBaslat(govde, tarih){
+    if(!govde || typeof govde !== 'object' || !Array.isArray(govde.kitaplar)){ bildir('Yedek okunamadı — hiçbir şey yazılmadı'); return false; }
+    if(window.__ozet && window.__ozet.hazirBekle) await window.__ozet.hazirBekle();
+    const g = { ...govde, surum: govde.surum || kyYedekSurum() };
+    const ozetVar = g.ozetler && typeof g.ozetler === 'object' && !Array.isArray(g.ozetler);
+    if(!ozetVar) delete g.ozetler;
+    kyBaslat(g, { kaynak: 'geri', dosyaAdi: '', kopyaTarihi: tarih, ozetZorla: kyOzetFarki(g) });
+    return true;
   }
 
   /* ---------- v128 M4: ÖLÜ KAPAK DENETİMİ (zgo- ad alanı) ----------
@@ -2850,6 +2917,7 @@
      kapağı bulup sessizce yazmadan geçerdi. İstisna YALNIZ kapak alanına ve
      YALNIZ ölü damgası taşıyan kayda uygulanır; geçerli kapak asla ezilmez. */
   function uygula(kdurum){
+    window.__otoYedek && window.__otoYedek.islemOncesi('zenginleştirme taraması');   // v137
     let kitapN = 0, alanN = 0;
     Object.entries(kdurum.bulunan).forEach(([id, b]) => {
       const k = (veri.kitaplar || []).find(x => x.id === id);
@@ -3870,6 +3938,7 @@
     if(!hedef || !Array.isArray(kaynaklar) || !kaynaklar.length) return 0;
     const kume = kaynaklar.filter(a => a !== hedef);
     if(!kume.length) return 0;
+    window.__otoYedek && window.__otoYedek.islemOncesi('yazar adı birleştirme');   // v137
     let n = 0;
     (veri.kitaplar || []).forEach(k => {
       if(!k || !k.yazar) return;
@@ -3923,6 +3992,7 @@
        elle kaydedildiğinde aynı yoldan geçip temizlenir. */
     metinTemizle, metinCoz, varlikCoz, mojibakeOnar, bozukMetin,
     yazarUyar, workerKapakSessiz,   // v118 kapak yedegi kapilari (test kancasi)
+    kapakIsbnIle, bekle, ARALIK: () => ARALIK_MS,   // v137: baski.js kendi-ISBN kapak tazelemesi
     /* v130 tur listesi: turListeSessiz KAPILARI kurar (hicbir seye yazmaz),
        onizlemeCiz/onizlemeOzet cizim kancasi — secim kapisi uygula'dadir. */
     turListeSessiz, onizlemeCiz, onizlemeOzet,
@@ -3945,5 +4015,8 @@
       gecersiz: icePlan.gecersiz, kaynakBozuk: icePlan.kaynakBozuk || 0 } : null };
   /* v100: kütüphane dosyası (tam değiştirme) test kancaları — hiçbiri yazmaz */
   window.__ky = { dogrula: kyDogrula, planKur: kyPlanKur, iz: kyIz, anlikOku: kyAnlikOku,
-    ozetGirisleri: kyOzetGirisleri, DB_AD: KY_DB_AD, MAGAZA: KY_MAGAZA, ANAHTAR: KY_ANAHTAR };
+    ozetGirisleri: kyOzetGirisleri, DB_AD: KY_DB_AD, MAGAZA: KY_MAGAZA, ANAHTAR: KY_ANAHTAR,
+    ozetFarki: kyOzetFarki };
+  /* v137: otomatik yedekten geri yükleme girişi — ÖNİZLEME açar, kendisi yazmaz */
+  window.__kyYedekten = kyYedektenBaslat;
 })();

@@ -62,7 +62,7 @@ test.describe('G95 kütüphane dosyası — tam değiştirme geri yükleme (v100
        birden sunuyor ve tam değiştirmenin ne sildiğini onaydan ÖNCE yazıyor. */
     const basliklar = await page.evaluate(() =>
       [...document.querySelectorAll('#ayBolumIce .ay-baslik')].map(h => h.textContent.trim()));
-    expect(basliklar).toEqual(['Dosyadan yükle', 'Uygulamayla gelen listeler']);
+    expect(basliklar).toEqual(['Dosyadan yükle', 'Uygulamayla gelen listeler', 'Otomatik yedekler']);   // v137: otomatik yedek listesi
     await page.click('#ortuAyar [data-act="dy-sec"]');
     await page.setInputFiles('#dyDosya', jsonDosya(
       { surum: 2, kitaplar: [{ ad: 'A', yazar: 'B' }], hedef: {} }, 'kutuphane.json'));

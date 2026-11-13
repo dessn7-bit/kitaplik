@@ -54,6 +54,11 @@ koşar (temiz localStorage), service worker **engellidir** (`serviceWorkers:'blo
 | g28_detay_durum_puan | detay hiyerarşisi, durum eylemleri, d-puan şeridi, istatistik dürüstlüğü |
 | g29_birincil_eylem | birincil eylem tekliği: kapsam başına en fazla 1 görünür `.btn-brass` |
 | g30_bilgi_mimarisi | Ana Sayfa · Kütüphane · Ayarlar penceresi: açılış sekmesi, ana sayfa bölümleri, boş durum, eski Yedek işlevleri, sahiplik varsayılanı, derin bağlantı, eklenti tetikleme, 500 kitap ölçümü |
+| g127_baski_denetimi | baski.js (v137): ISBN öneki ↔ yayınevi (çoğunluk kullanıcının kayıtlarından; aralık tablosu veri/isbn-aralik.json), yıl ↔ ISBN dönemi, kapak ↔ ISBN; denetim kayıt değiştirmez ve ağa çıkmaz; kendi ISBN'iyle kapak tazeleme (bulunamayınca eski kapak durur) + geri al; 551/320 px |
+| g128_otomatik_yedek | otoyedek.js (v137): günlük kopya, değişiklik yokken kopya yok, 7 gün + 4 hafta döndürme, işlem öncesi kopya, geri yükleme yalnız tam-değiştirme önizlemesinden, kk_geri_v1 Geri al regresyonu, persist() yalnız düğmeyle |
+
+`agTaklit` ayarı `olKapak` (v137): `page.__agAyar.olKapak = url => 200 | 404 | 'hata'` — Open Library kapak
+adresine verilecek yanıt; ayar yokken her kapak 200 döner (eski davranış).
 
 **Yeni kitap alanı eklerken:** `kitapNormalize`'a eklemeyi unutma — yoksa alan yenilemede
 sessizce silinir. Her yeni alan için "yenilemede korunur" vakası zorunlu (g15 deseni).

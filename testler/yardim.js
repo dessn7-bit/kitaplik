@@ -201,6 +201,17 @@ async function agTaklit(page, ayar) {
       if (a.olKitap === 'hata') return route.abort('failed');
       return json(route, a.olKitap || {});
     }
+    /* v137: a.olKapak FONKSİYON olabilir — (url) alır; 404 / 'hata' / başka (=200)
+       döndürür. Kendi-ISBN kapak tazelemesi (baski.js) OL'ye ?default=false ile
+       HEAD atar; vaka hangi ISBN'in kapağı var, hangisinin yok, kendisi söyler.
+       Ayar yokken eski davranış birebir (her kapak 200). */
+    if (url.includes('covers.openlibrary.org') && typeof a.olKapak === 'function') {
+      sayac.olKapak = (sayac.olKapak || 0) + 1;
+      const s = a.olKapak(url);
+      if (s === 'hata') return route.abort('failed');
+      if (s === 404) return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' });
+      return route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: KAPAK_PNG });
+    }
     if (url.includes('covers.openlibrary.org') || url.includes('books.google')
         || url.includes('gr-assets') || url.includes('1k-cdn.com')) {
       return route.fulfill({ status: 200, contentType: 'image/png', body: KAPAK_PNG });
