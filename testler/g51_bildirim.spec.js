@@ -829,7 +829,7 @@ function swPushKur(ozet, ayar) {
       keys: async () => [], delete: async () => {}, match: async () => undefined },
     fetch: async () => ({ clone: () => ({}) }),
     indexedDB: sahteIdb(ozet, a.ayna, a.gecmis, idbYazilan),
-    Response: class { constructor(g, o) { this.govde = g; Object.assign(this, o || {}); } },
+    Response: class { constructor(g, o) { this.govde = g; Object.assign(this, o || {}); } }, Request: class { constructor(i, o) { this.url = (i && i.url) || i; this.mode = i && i.mode === 'navigate' ? 'same-origin' : (i && i.mode); Object.assign(this, o || {}); } },
     /* v63: `bugun` verilirse argümansız `new Date()` o güne sabitlenir —
        merdiven/haftagünü/ayın-günü kapıları deterministik sınanabilsin.
        Date.parse ve argümanlı kurucu DEĞİŞMEZ (swGunFarki onları kullanıyor). */
@@ -1096,7 +1096,8 @@ test.describe('G51 service worker push', () => {
     // paylaşır) — öneksiz OCR kovası filtreye zaten girmez, muafiyet bu
     // biçimde sürer (davranış kanıtı g91 sandbox vakasında).
     expect(SW_KAYNAK).toContain("const OCR_KOVA = 'kk_ocr_paket_v1'");
-    expect(SW_KAYNAK).toContain("k.indexOf(ONEK + '-') === 0 && k !== CACHE");
+    /* v139: eski SÜRÜM kovaları (ONEK-vNNN) — öneksiz OCR kovası yine filtre dışında */
+    expect(SW_KAYNAK).toContain("const ESKI_KOVA_DESEN = new RegExp('^' + ONEK + '-v(\\\\d+)(-kurulum)?$');");
     expect(SW_KAYNAK.indexOf("indexOf('/ocr/')")).toBeGreaterThan(-1);
   });
 });

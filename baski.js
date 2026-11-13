@@ -93,7 +93,7 @@
   }
   let tabloSoz = null;
   function tabloYukle(){
-    if(!tabloSoz) tabloSoz = fetch('./veri/isbn-aralik.json').then(r => {
+    if(!tabloSoz) tabloSoz = fetch(window.__surumluYol ? window.__surumluYol('./veri/isbn-aralik.json') : './veri/isbn-aralik.json').then(r => {
       if(!r.ok) throw new Error('isbn-aralik ' + r.status);
       return r.json();
     }).catch(e => { tabloSoz = null; throw e; });

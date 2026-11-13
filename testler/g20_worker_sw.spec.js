@@ -255,9 +255,12 @@ function swKur(ayar) {
     },
     fetch: async (istek) => {
       if (a.cevrimdisi) throw new Error('ag yok');
-      return { clone: () => ({ govde: 'ag-yaniti' }), govde: 'ag-yaniti', tip: 'ag' };
+      /* v139: gezinme yanıtı sürümlü HTML taşır — SW kovaya yalnız KENDİ sürümünü yazar */
+      const surum = /const CACHE = ONEK \+ '-(v\d+)'/.exec(kod)[1];
+      const yanit = () => ({ ok: true, govde: 'ag-yaniti', tip: 'ag', text: async () => "<script>window.__SURUM = '" + surum + "';</script>", clone: () => yanit() });
+      return yanit();
     },
-    Response: class { constructor(g, o){ this.govde = g; Object.assign(this, o || {}); } },
+    Response: class { constructor(g, o){ this.govde = g; Object.assign(this, o || {}); } }, Request: class { constructor(i, o) { this.url = (i && i.url) || i; this.mode = i && i.mode === 'navigate' ? 'same-origin' : (i && i.mode); Object.assign(this, o || {}); } },
     /* v138: gezinme isteğinde 2,5 sn sınır zamanlayıcısı (g138-C sınar) */
     URL, console, setTimeout, clearTimeout
   };
@@ -299,7 +302,8 @@ test.describe('G20 M4 — service worker cache stratejisi', () => {
     const k = swKur();
     const yanit = await swIstek(k, 'https://dessn7-bit.github.io/kitaplik/index.html', 'navigate');
     expect(yanit).not.toBeNull();
-    expect(k.cacheDeposu.size).toBe(1);
+    /* v139: kova saflığı — yalnız AYNI sürümün gezinme HTML'i arkadan yazılır (g139-S2) */
+    await expect.poll(() => k.cacheDeposu.size).toBe(1);
   });
 
   test('çevrimdışı gezinme isteği index.html alır', async () => {

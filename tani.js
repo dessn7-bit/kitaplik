@@ -27,7 +27,7 @@
    yüklenene kadar hataları window.__taniTampon'a biriktirir. */
 (function () {
   'use strict';
-  const SURUM = 'v138';          // sw.js CACHE sürümüyle AYNI olmalı (g138 vakası kilitler)
+  const SURUM = window.__SURUM || 'v139';   // v139: sayfa sürümü index.html <head>'inde (sw.js CACHE ile aynı — g138 E1 kilitler)
   const ANAHTAR = 'kk_tani_v1';
   const TAVAN = 200;
   const ESKI_TEKRAR_MS = 5000;   // aynı hata 5 sn içinde yinelenirse yeni kayıt değil sayaç (döngüye giren hata kaydı yutmasın)
@@ -50,24 +50,41 @@
       return url.pathname.split('/').pop() || 'index.html';
     } catch (e) { return s.split(/[?#]/)[0].split('/').pop().slice(0, 60); }
   }
-  /* Kütüphane metninin katlanmış birleşimi (özet + ontoloji + notlar). Kurmak
-     gerçek kütüphanede 150-300 ms (doğrulayıcı ölçümü) — her hatada yeniden
-     kurulmaz: 60 sn önbellek. Notlar değiştiyse kopya en çok 60 sn bayat
-     kalır; o arada yazılan bir hatada YENİ not metni maskelenmeyebilir
-     (bilinen dar pencere; ad/tırnak/jeton katmanları yine çalışır). */
-  let derlemOnbellek = null, derlemZaman = 0;
-  function derlemAl(kitaplar, kat) {
-    if (derlemOnbellek !== null && Date.now() - derlemZaman < 60000) return derlemOnbellek;
-    const parca = [];
-    kitaplar.forEach(k => {
-      if (!k) return;
-      (k.notlar || []).forEach(n => { if (n && n.metin) parca.push(kat(n.metin)); });
-      if (window.__ozet && window.__ozet.okuKatli) parca.push(window.__ozet.okuKatli(k.id));
-    });
-    derlemOnbellek = parca.join('\n').replace(/[^\p{L}\p{N}]+/gu, ' ');
-    derlemZaman = Date.now();
-    return derlemOnbellek;
+  /* KÜTÜPHANE METNİ KAYNAKLARI (v139). v138 her hatada (60 sn önbellekle)
+     bütün metni TEK dizgiye birleştirip noktalama düzleştiriyordu: gerçek
+     kütüphanede ilk hata 0,25–0,5 sn (doğrulayıcı ölçümü) ve 60 sn içinde
+     yazılan not maskelenmeyebiliyordu. Şimdi:
+     - birleştirme YOK: özet/ontoloji için çekirdeğin bellekte zaten tuttuğu
+       katlanmış kopya (__ozet.okuKatli) doğrudan, notlar için katlanmış dizi;
+     - önbellek SÜRESİZ ama not/özet kaydedildiği AN boşalır (metinDegisti —
+       index.html depoKaydet ve ozBellekKoy çağırır): bayat pencere yok;
+     - pencere araması önce en uzun sözcüğü düz indexOf ile arar (hızlı),
+       düzenli ifadeyi yalnız aday metinlerde çalıştırır. Ölçüm: g139 raporu. */
+  let notOnbellek = null;
+  function metinDegisti() { notOnbellek = null; }
+  function kaynaklarAl(kitaplar, kat) {
+    if (!notOnbellek) {
+      notOnbellek = [];
+      kitaplar.forEach(k => { if (k) (k.notlar || []).forEach(n => { if (n && n.metin) notOnbellek.push(kat(n.metin)); }); });
+    }
+    const ozetler = [];
+    /* sahipsiz özetler de (kitabı silinmiş ama bellekte duran) — katliIdler */
+    const idler = (window.__ozet && window.__ozet.katliIdler) ? window.__ozet.katliIdler() : kitaplar.map(k => k && k.id);
+    if (window.__ozet && window.__ozet.okuKatli) idler.forEach(id => { if (id) { const m = window.__ozet.okuKatli(id); if (m) ozetler.push(m); } });
+    return notOnbellek.concat(ozetler);
   }
+  const rxKac = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function pencereVar(kelimeler, kaynaklar) {
+    const enUzun = kelimeler.reduce((a, b) => (b.length > a.length ? b : a));
+    const re = new RegExp('(?<![\\p{L}\\p{N}])' + kelimeler.map(rxKac).join('[^\\p{L}\\p{N}]+') + '(?![\\p{L}\\p{N}])', 'u');
+    for (const m of kaynaklar) if (m.indexOf(enUzun) !== -1 && re.test(m)) return true;
+    return false;
+  }
+  /* KISA PARÇA KURALI (v139): 2 sözcüklük pencere de maskelenir, ama yalnız
+     iki sözcük de ≥ KISA_EN_AZ harfse — "is not", "of null" gibi kısa
+     İngilizce kalıplar ve tek harfli parçalar elenir. Eşik ölçüldü (g139
+     raporu: gerçek kütüphane + uygulamanın kendi hata mesajları). */
+  const KISA_EN_AZ = 3;
   /* Kişisel veri olabilecek her şeyi mesajdan ayıklar (yukarıdaki sözleşme). */
   let temizlikSayisi = 0;   // test kancası: döngüdeki hata temizliği tekrar tekrar ödememeli
   function temizle(m) {
@@ -114,16 +131,22 @@
           } else i = ks.indexOf(ka, i + 1);
         }
       }
-      /* (2) METİN: özet/ontoloji/not metninden gelen ÜÇ ve daha çok ardışık
-         sözcük (tırnaksız da olsa) — kütüphane metninde birebir geçen her
-         3'lü sözcük penceresi maskelenir. Yalnız hata anında çalışır. */
+      /* (2) METİN: özet/ontoloji/not metninden birebir gelen ardışık sözcükler
+         (tırnaksız da olsa): 3'lü pencere her zaman, 2'li pencere iki sözcük de
+         ≥ KISA_EN_AZ harfse. Yalnız hata anında çalışır. */
       const kel = [...s.matchAll(/[\p{L}\p{N}]+/gu)];
-      if (kel.length >= 3) {
-        const derlem = derlemAl(kitaplar, kat);
+      if (kel.length >= 2) {
+        const kaynaklar = kaynaklarAl(kitaplar, kat);
+        const kk = kel.map(x => kat(x[0]));
         const maske = new Array(kel.length).fill(false);
         for (let j = 0; j + 2 < kel.length; j++) {
-          const pencere = kat(kel[j][0] + ' ' + kel[j + 1][0] + ' ' + kel[j + 2][0]);
-          if (pencere.length >= 10 && derlem.indexOf(pencere) !== -1) maske[j] = maske[j + 1] = maske[j + 2] = true;
+          const p = kk.slice(j, j + 3);
+          if (p.join(' ').length >= 10 && pencereVar(p, kaynaklar)) maske[j] = maske[j + 1] = maske[j + 2] = true;
+        }
+        for (let j = 0; j + 1 < kel.length; j++) {
+          if (maske[j] && maske[j + 1]) continue;
+          const p = kk.slice(j, j + 2);
+          if (p[0].length >= KISA_EN_AZ && p[1].length >= KISA_EN_AZ && pencereVar(p, kaynaklar)) maske[j] = maske[j + 1] = true;
         }
         for (let j = kel.length - 1; j >= 0; j--) {
           if (!maske[j]) continue;
@@ -242,6 +265,6 @@
   if (grup) grup.addEventListener('toggle', () => { if (grup.open) ciz(); });
   ciz();
 
-  window.__tani = { SURUM, TAVAN, oku, temizle, ciz, disaAktar, _kayitKur: kayitKur, _ekle: ekle,
+  window.__tani = { SURUM, TAVAN, oku, temizle, ciz, disaAktar, metinDegisti, _kayitKur: kayitKur, _ekle: ekle,
     get _temizlikSayisi() { return temizlikSayisi; } };
 })();

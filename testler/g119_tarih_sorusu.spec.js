@@ -22,7 +22,7 @@
  *   M-d  toplu tarih alanı yerine bugun() kullan  → J, K kırmızı
  */
 const { test, expect, tohumla, sahteKitap, rafAc, ayarlarAc, ayrintilarAc,
-  kameraTaklit, bugunISO } = require('./yardim');
+  kameraTaklit, bugunISO, formYazarDoldur } = require('./yardim');
 
 async function detayAc(page) {
   await page.click('#liste .kart');
@@ -116,6 +116,7 @@ test.describe('G119 form: tarih kaydetmeden ÖNCE görünür (v127)', () => {
     await expect(page.locator('#f-bit')).toHaveValue('');
     await page.click('[data-act="f-durum"][data-v="bitti"]');
     await expect(page.locator('#f-bit')).toHaveValue(bugunISO());   // GÖRÜNÜR
+    await formYazarDoldur(page);   // v139: yazar zorunlu (vakanın konusu değil)
     await page.click('[data-act="form-kaydet"]');
     expect(await oku(page)).toBe(bugunISO());
   });
@@ -127,6 +128,7 @@ test.describe('G119 form: tarih kaydetmeden ÖNCE görünür (v127)', () => {
     await page.fill('#f-ad', 'Tarihini Bilmiyorum');
     await page.click('[data-act="f-durum"][data-v="bitti"]');
     await page.fill('#f-bit', '');           // kullanıcının CEVABI
+    await formYazarDoldur(page);   // v139: yazar zorunlu (vakanın konusu değil)
     await page.click('[data-act="form-kaydet"]');
     await expect(page.locator('#toast')).toContainText('Bitiş tarihi boş');
     await expect(page.locator('#toast')).toContainText('yıl sayımlarına girmez');

@@ -115,7 +115,8 @@ test.describe('G59 yerleşik tür listesi', () => {
   test('dosya erişilemezse dürüst mesaj, sıfır yazım', async ({ page }) => {
     await tohumla(page, [sahteKitap({ ad: 'Hamlet', yazar: 'William Shakespeare' })]);
     page.__agAyar.turler = TIYATRO_TAKSONOMI;
-    await page.route('**/veri/turler-yerlesik.json', r => r.fulfill({ status: 404, body: '' }));
+    // v139: dosya sayfanın sürümüyle istenir (?surum=vNNN) — glob sorgu dizesini de kapsar
+    await page.route('**/veri/turler-yerlesik.json*', r => r.fulfill({ status: 404, body: '' }));
     await page.goto('/');
     await hazirUygulaAc(page);
     await expect(page.locator('#toast')).toContainText('Hazır liste okunamadı');

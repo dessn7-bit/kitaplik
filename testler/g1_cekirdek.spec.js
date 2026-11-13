@@ -1,6 +1,6 @@
 'use strict';
 const { test, expect, tohumla, sahteKitap,
-  onaylariKabulEt, bugunISO, rafAc, ayrintilarAc, silOnayla } = require('./yardim');
+  onaylariKabulEt, bugunISO, rafAc, ayrintilarAc, silOnayla, formYazarDoldur } = require('./yardim');
 
 test.describe('G1 çekirdek', () => {
 
@@ -37,6 +37,7 @@ test.describe('G1 çekirdek', () => {
     const saldiri = '<img src=x onerror="window.__xss=1">';
     await page.click('.fab[data-act="yeni"]');
     await page.fill('#f-ad', saldiri);
+    await formYazarDoldur(page);   // v139: yazar zorunlu (vakanın konusu değil)
     await page.click('[data-act="form-kaydet"]');
     await expect(page.locator('#liste .kart')).toHaveCount(1);
     // metin olarak aynen görünmeli, HTML olarak yorumlanmamalı
@@ -133,6 +134,7 @@ test.describe('G1 çekirdek', () => {
     await page.click('[data-act="f-durum"][data-v="bitti"]');
     await page.fill('#f-bas', '2026-08-02');
     await page.fill('#f-bit', '2026-08-01');
+    await formYazarDoldur(page);   // v139: yazar zorunlu (vakanın konusu değil)
     await page.click('[data-act="form-kaydet"]');
     await expect(page.locator('#toast')).toContainText('Bitiş tarihi başlamadan önce olamaz');
     expect(await page.evaluate(() => veri.kitaplar.length)).toBe(0);

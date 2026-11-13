@@ -7,13 +7,13 @@
    (eski sözleşme; gerçek SW'de location.pathname her zaman var). */
 const SW_YOL = String((self.location && self.location.pathname) || '');
 const ONEK = SW_YOL.indexOf('/pinakes/') === 0 ? 'pinakes' : 'kitaplik';
-const CACHE = ONEK + '-v138';
+const CACHE = ONEK + '-v139';
 // OCR paketi kovası (ocr.js yönetir): ~6 MB'lik tesseract paketi kullanıcı
 // ONAYIYLA bir kez iner, buraya alınır. ASSETS'e BİLEREK girmez — ilk PWA
 // kurulumunda 6 MB indirtmek yanlış olurdu. ocr.js dosyasının kendisi (küçük
 // arayüz kodu) ASSETS'te; ocr/ altındaki paket dosyaları DEĞİL.
 const OCR_KOVA = 'kk_ocr_paket_v1';
-const ASSETS = ['./index.html', './manifest.json', './icon-192.png', './icon-512.png', './senkron.js', './barkod.js', './oturum.js', './fikir.js', './katalog.js', './gorunum.js', './kart.js', './zeka.js', './fikirag.js', './rapor.js', './kapak.js', './oneri.js', './kesfet.js', './tekrar.js', './ocr.js', './bildirim.js', './zengin.js', './ses.js', './otoyedek.js', './baski.js', './tani.js', './metinara.js', './minisearch.js', './veri/isbn-aralik.json', './veri/turler-yerlesik.json', './veri/turkce-adlar-yerlesik.json', './zxing.min.js', './font/cormorant-latin.woff2', './font/cormorant-latin-ext.woff2', './font/lora-latin.woff2', './font/lora-latin-ext.woff2', './font/lora-italik-latin.woff2', './font/lora-italik-latin-ext.woff2'];
+const ASSETS = ['./index.html', './manifest.json', './icon-192.png', './icon-512.png', './senkron.js', './barkod.js', './oturum.js', './fikir.js', './katalog.js', './gorunum.js', './kart.js', './zeka.js', './fikirag.js', './rapor.js', './kapak.js', './oneri.js', './kesfet.js', './tekrar.js', './ocr.js', './bildirim.js', './zengin.js', './ses.js', './otoyedek.js', './baski.js', './tani.js', './metinara-dil.js', './metinara.js', './metinara-isci.js', './minisearch.js', './veri/isbn-aralik.json', './veri/turler-yerlesik.json', './veri/turkce-adlar-yerlesik.json', './zxing.min.js', './font/cormorant-latin.woff2', './font/cormorant-latin-ext.woff2', './font/lora-latin.woff2', './font/lora-latin-ext.woff2', './font/lora-italik-latin.woff2', './font/lora-italik-latin-ext.woff2'];
 
 const GEZINME_SINIR_MS = 2500;           // v138 — gerekçe fetch dinleyicisinde
 const ONBELLEK_ISTEMCI = new Set();      // önbellekten açılmış sayfaların clientId'leri
@@ -22,21 +22,134 @@ function istemciIsaretle(id) {
   if (ONBELLEK_ISTEMCI.size > 50) ONBELLEK_ISTEMCI.delete(ONBELLEK_ISTEMCI.values().next().value);   // tavan: eski sekmeler
 }
 
+/* ================= v139 SÜRÜM TUTARLILIĞI — TASARIM =================
+   SORUN (v138 doğrulayıcı bulgusu): ağ yavaşken sayfa önbellekten ESKİ
+   sürümle açılır; aynı oturumda yeni sürüm kurulup denetimi alırsa sayfanın
+   SONRADAN yüklediği dosyalar (minisearch.js, zxing.min.js, veri/*.json)
+   YENİ sürümden gelirdi — tek sayfada iki sürüm.
+
+   SEÇİLEN ÇÖZÜM — iki parça:
+   (1) SÜRÜMLÜ İSTEK: sayfa kendi sürümünü bilir (index.html <head>:
+       window.__SURUM) ve tembel yüklediği her dosyaya ?surum=vNNN ekler
+       (window.__surumluYol). sw.js bu isteği O SÜRÜMÜN KOVASINDAN verir
+       (ONEK-vNNN). Kova yoksa (sayfa SW'den yeni: yayın yeni çıkmış, yeni SW
+       henüz kurulmamış) ağdan alınır — o durumda ağdaki dosya da sayfanın
+       sürümüdür.
+   (2) ESKİ KOVA ÖMRÜ: yeni sürüm etkinleşirken açık olan sayfaların
+       kimlikleri kaydedilir; eski kovalar bu sayfaların HEPSİ kapanınca
+       silinir (her gezinmede, sayfa açılış mesajında ve etkinleşmede
+       denetlenir). Açık sayfa yoksa eski kova hemen silinir (v137 davranışı).
+   Neden "eski kovayı hiç silmemek" değil: her yayın ~1,4 MB kova bırakırdı.
+   Neden yalnız istemci kaydı değil: SW uyutulunca bellekteki eşleme gider;
+   kayıt bu yüzden Cache Storage'da (CACHE içinde özel bir anahtar) durur.
+
+   KOVA SAFLIĞI (bu tasarımın ön şartı): ONEK-vNNN kovasında YALNIZ vNNN
+   dosyası durur. Eskiden ağ-önce yolu ağdan gelen her yanıtı o anki kovaya
+   yazıyordu; yeni yayın çıktıktan sonra eski sürümün kovasına yeni dosyalar
+   karışabiliyordu. v139'dan beri kova YALNIZ kurulumda (addAll) dolar;
+   gezinme HTML'i arkadan tazelemede ancak içindeki __SURUM bu SW'nin
+   sürümüyle AYNIYSA yazılır (aynı sürümde içerik düzeltmesi), farklıysa
+   yazılmaz ve SW güncellemesi tetiklenir (yeni sürüm kendi kovasını kurar).
+   caches.match ARTIK kovasız çağrılmaz: geçiş döneminde birden çok sürüm
+   kovası yan yana durur, kovasız arama yanlış sürümü bulabilirdi.
+
+   OCR paketi (ocr/): ayrı, sürümden bağımsız kova (kk_ocr_paket_v1, kullanıcı
+   onayıyla iner); paket dosyaları sürümle değişmez, bu tasarımın dışında. */
+const SURUM = CACHE.slice(ONEK.length + 1);            // 'v139'
+const ESKI_ISTEMCI_ANAHTAR = './__sw_eski_istemciler'; // CACHE içinde JSON: { kovalar, istemciler }
+
+function kovaAc(ad) { return caches.open(ad || CACHE); }
+/* Eski kova = bu SW'den KÜÇÜK sürüm numaralı ONEK-vNNN (ve kalmışsa onun
+   ONEK-vNNN-kurulum geçici kovası). v139 doğrulayıcı bulgusu Y4: eskiden
+   "CACHE dışındaki her ONEK-v kovası" sayılıyordu — hâlâ etkin ESKİ SW, kurulmakta
+   olan YENİ sürümün kovasını silebiliyordu (yeni SW kovasız etkinleşir,
+   çevrimdışı açılış sonraki yayına kadar bozuk kalırdı). Y5: kurulum sırasında
+   SW öldürülürse kalan geçici kova, sonraki sürümde eski sayılıp silinir. */
+const SURUM_NO = +SURUM.slice(1);
+const ESKI_KOVA_DESEN = new RegExp('^' + ONEK + '-v(\\d+)(-kurulum)?$');
+function eskiKovalar() {
+  return caches.keys().then(keys => keys.filter(k => {
+    const m = ESKI_KOVA_DESEN.exec(k);
+    return !!m && +m[1] < SURUM_NO;
+  }));
+}
+function eskiKayitOku() {
+  return kovaAc().then(c => c.match(ESKI_ISTEMCI_ANAHTAR)).then(r => r ? r.json() : null).catch(() => null);
+}
+function eskiKayitYaz(kayit) {
+  return kovaAc().then(c => kayit
+    ? c.put(ESKI_ISTEMCI_ANAHTAR, new Response(JSON.stringify(kayit), { headers: { 'Content-Type': 'application/json' } }))
+    : c.delete(ESKI_ISTEMCI_ANAHTAR)).catch(() => {});
+}
+/* Eski kovaları, onları kullanabilecek sayfa kalmadıysa siler. */
+function istemciler() {
+  return Promise.resolve().then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true })).catch(() => []);
+}
+function eskiKovaTemizle() {
+  return Promise.resolve().then(() => Promise.all([eskiKovalar(), eskiKayitOku(), istemciler()]))
+    .then(([kovalar, kayit, istemciler]) => {
+      if (!kovalar.length) return kayit ? eskiKayitYaz(null) : undefined;
+      const canli = new Set(istemciler.map(c => c.id));
+      const kalan = ((kayit && kayit.istemciler) || []).filter(id => canli.has(id));
+      if (kalan.length) return eskiKayitYaz({ kovalar, istemciler: kalan });
+      return Promise.all(kovalar.map(k => caches.delete(k))).then(() => eskiKayitYaz(null));
+    }).catch(() => {});
+}
+
+/* KURULUM (v139 doğrulayıcı bulgusu üzerine): addAll tarayıcının HTTP
+   önbelleğinden okuyabiliyordu — GitHub Pages dosyaları max-age=600 ile
+   gönderir; yayından sonraki 10 dk içinde kurulan YENİ sürümün kovasına ESKİ
+   sürümün dosyaları girebiliyordu (kopya sunucuda max-age=600 ile
+   gösterildi). Şimdi: (1) her dosya cache:'reload' ile ağdan istenir
+   (HTTP önbelleği atlanır); (2) inen index.html'in __SURUM'u bu SW'nin
+   sürümü DEĞİLSE kurulum düşer ve GEÇİCİ kova silinir — tarayıcı SW güncellemesini
+   sonra yeniden dener. addAll Request nesnesinin önbellek kipine uyar ve
+   gövdeleri akış hâlinde yazar. (İlk deneme yanıtları toplayıp sonra
+   yazıyordu: okunmamış gövdeler sunucu başına 6 bağlantıyı tıkadı, kurulum
+   asılı kaldı — gerçek SW vakaları yakaladı.) */
+/* GEÇİCİ KOVA (v139 doğrulayıcı bulgusu Y2): kurulum önce CACHE-kurulum
+   kovasına yapılır, doğrulanınca asıl kovaya kopyalanır. Eskiden doğrudan
+   CACHE'e yapılıyor ve düşünce CACHE siliniyordu — sw.js sürüm artırılmadan
+   değişip kurulum ağ hatasıyla düşerse ETKİN sürümün kovası gidiyor,
+   çevrimdışı açılış bozuluyordu. Şimdi düşen kurulum yalnız geçici kovayı
+   siler; etkin kovaya yalnız doğrulanmış içerik yazılır. */
+const KURULUM_KOVA = CACHE + '-kurulum';
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    await caches.delete(KURULUM_KOVA);
+    const g = await caches.open(KURULUM_KOVA);
+    await g.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })));
+    const sayfa = await g.match('./index.html');
+    const m = /window\.__SURUM\s*=\s*'(v\d+)'/.exec(sayfa ? await sayfa.text() : '');
+    if (!m || m[1] !== SURUM) throw new Error('kurulum: index.html sürümü ' + (m ? m[1] : '?') + ', SW ' + SURUM);
+    const c = await caches.open(CACHE);
+    for (const istek of await g.keys()) await c.put(istek, await g.match(istek));
+    await caches.delete(KURULUM_KOVA);
+    await self.skipWaiting();
+  })().catch(err => caches.delete(KURULUM_KOVA).then(() => { throw err; })));
 });
 
 self.addEventListener('activate', e => {
+  /* OCR kovası sürüm temizliğinden MUAF (önek dışı). v94: temizlik KENDİ ÖNEK
+     ailesiyle sınırlı — iki adres aynı Cache Storage havuzunu paylaşır.
+     v139: eski kovalar ANINDA silinmez — şu an açık sayfalar kaydedilir,
+     onlar kapanınca eskiKovaTemizle siler (tasarım yukarıda). */
   e.waitUntil(
-    caches.keys().then(keys =>
-      // OCR kovası sürüm temizliğinden MUAF: silinseydi her sw bump'ında
-      // kullanıcının onayla indirdiği 6 MB uçardı. v94: temizlik KENDİ
-      // ÖNEK ailesiyle sınırlı — iki adres AYNI origin'de aynı Cache Storage
-      // havuzunu paylaşır; öneksiz filtre kardeş adresin kovasını silerdi.
-      Promise.all(keys.filter(k => k.indexOf(ONEK + '-') === 0 && k !== CACHE)
-        .map(k => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    Promise.all([eskiKovalar(), istemciler(), eskiKayitOku()])
+      .then(([kovalar, istemciler, onceki]) => {
+        if (!kovalar.length) return;
+        const ids = new Set(((onceki && onceki.istemciler) || []).concat(istemciler.map(c => c.id)));
+        if (!ids.size) return Promise.all(kovalar.map(k => caches.delete(k)));
+        return eskiKayitYaz({ kovalar, istemciler: [...ids] });
+      })
+      .then(() => self.clients.claim())
   );
+});
+
+/* Sayfa açılınca "temizlik zamanı" der (index.html SW kaydı): yenilenen
+   sekmenin eski belgesi artık kapanmıştır. */
+self.addEventListener('message', e => {
+  if (e.data && e.data.tur === 'surum-temizlik' && e.waitUntil) e.waitUntil(eskiKovaTemizle());
 });
 
 self.addEventListener('fetch', e => {
@@ -46,7 +159,14 @@ self.addEventListener('fetch', e => {
   // karışma: tarayıcı doğrudan gitsin, hiçbir şey saklanmasın.
   let ayniKoken = false;
   let yol = '';
-  try { const u = new URL(e.request.url); ayniKoken = u.origin === self.location.origin; yol = u.pathname; } catch (h) { /* URL ayrıştırılamadı — sessiz geçiş kasıtlı */ }
+  let istenenSurum = '';
+  let temizUrl = '';
+  try {
+    const u = new URL(e.request.url);
+    ayniKoken = u.origin === self.location.origin; yol = u.pathname;
+    istenenSurum = (u.searchParams && u.searchParams.get('surum')) || '';
+    temizUrl = u.origin + u.pathname;
+  } catch (h) { /* URL ayrıştırılamadı — sessiz geçiş kasıtlı */ }
   if (!ayniKoken) return;
 
   // OCR paket dosyaları: ÖNCE kova, yoksa ağ. Network-first buraya uygulanmaz —
@@ -60,59 +180,76 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  /* v138: gezinme isteğine (sayfanın kendisi) 2,5 sn SINIR. Eskiden ağ
-     yanıtı süresiz bekleniyordu — zayıf çekimde açılış ağın keyfine kalıyordu.
-     Sınır geçerse kayıtlı kopya açılır, ağ yanıtı gelince önbellek ARKADAN
-     güncellenir (bir sonraki açılış taze). 2,5 sn: Kaan'ın v138 görev metni;
-     web.dev "Largest Contentful Paint" iyi eşiğiyle aynı (≤ 2,5 s,
-     https://web.dev/articles/lcp). Kayıtlı kopya YOKSA (ilk ziyaret) ağ
-     beklenir — boş sayfa yerine geç açılış. Çevrimdışı: fetch hemen
-     reddedilir, eski yol (önbellek → index.html) aynen çalışır.
+  /* (1) SÜRÜMLÜ İSTEK: ?surum=vNNN → o sürümün kovası; kova yoksa ağ
+     (sayfa bu SW'den yeni demektir — ağdaki dosya da onun sürümü). */
+  if (/^v\d+$/.test(istenenSurum)) {
+    const kovaAdi = ONEK + '-' + istenenSurum;
+    /* Kova da ağ da yoksa BAŞKA sürümün kovasına düşülmez (v139 doğrulayıcı
+       bulgusu: eski hâl o anki SW kovasından veriyordu — çevrimdışında yine
+       iki sürüm). Modül yüklenemez; sayfa bunu hata olarak gösterir. */
+    /* v139 doğrulayıcı bulgusu Y1: istenen sürüm bu SW'den ESKİYSE ve kovası
+       yoksa ağa da gidilmez — ağdaki dosya artık yeni sürümündür (iki sürüm
+       karışırdı). Eski sayfa modülü yükleyemez; yenilenince tek sürüme döner. */
+    const eskiSurum = +istenenSurum.slice(1) < +SURUM.slice(1);
+    e.respondWith(caches.has(kovaAdi)
+      .then(var_ => var_ ? kovaAc(kovaAdi).then(c => c.match(temizUrl)) : undefined)
+      .then(r => r || (eskiSurum ? new Response('', { status: 504, statusText: 'Eski surum' }) : fetch(e.request)))
+      .catch(() => new Response('', { status: 504, statusText: 'Cevrimdisi' })));
+    return;
+  }
 
-     SÜRÜM TUTARLILIĞI: sayfa önbellekten açıldıysa o sayfanın alt
-     kaynakları (js/css/json) da ÖNBELLEKTEN verilir (ağ arkadan önbelleği
-     tazeler). Yoksa önbellekteki eski index.html ağdan gelen YENİ
-     zengin.js ile buluşabilirdi — iki sürüm aynı sayfada. Bağ istemci
-     kimliğiyle kurulur: gezinmenin resultingClientId'si = sayfanın
-     clientId'si. BİLİNEN PENCERE (v138 doğrulayıcı bulgusu): SW uyutulursa
-     ya da AYNI oturumda yeni sürüm kurulup sayfanın denetimini alırsa küme
-     boşalır; o sayfanın SONRADAN yüklediği dosyalar (minisearch.js, ocr.js,
-     zxing, veri/*.json) ağdan YENİ sürüm gelir — sayfa ise önbellekteki eski
-     HTML'le açılmıştır. v137'de bu açılışta HTML de ağdan gelirdi; pencere
-     v138 ile açıldı. Etkisi tembel modüllerle sınırlı; sayfa bir sonraki
-     açılışta tek sürüme döner. */
+  /* v138: gezinme isteğine (sayfanın kendisi) 2,5 sn SINIR. Sınır geçerse
+     kayıtlı kopya açılır. 2,5 sn: Kaan'ın v138 görev metni; web.dev "Largest
+     Contentful Paint" iyi eşiğiyle aynı (≤ 2,5 s, https://web.dev/articles/lcp).
+     Kayıtlı kopya YOKSA (ilk ziyaret) ağ beklenir. Çevrimdışı: fetch hemen
+     reddedilir, kayıtlı kopya hemen açılır.
+     Önbellekten açılan sayfanın ilk yüklemedeki alt kaynakları da AYNI
+     kovadan verilir (ONBELLEK_ISTEMCI); sonradan yüklenenler (1)'den geçer. */
   const gezinme = e.request.mode === 'navigate';
   const onbellektenAcilan = !gezinme && e.clientId && ONBELLEK_ISTEMCI.has(e.clientId);
-  const agdanYaz = () => fetch(e.request).then(res => {
-    const copy = res.clone();
-    // Önbelleğe yazamamak (kota dolu vb.) yanıtı ETKİLEMEMELİ — sessiz geçiş
-    // DOĞRU; catch'siz hali yakalanmamış promise reddi bırakıyordu.
-    const yazim = caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
-    if (e.waitUntil) { try { e.waitUntil(yazim); } catch (h) { /* olay bitti — yazım yine sürer */ } }
+  const bekle = p => { if (e.waitUntil) { try { e.waitUntil(p); } catch (h) { /* olay bitti */ } } return p; };
+  /* Ağ yanıtı kovaya YALNIZ gezinme HTML'i ise ve sürümü bu SW'ninkiyle aynıysa
+     yazılır (kova saflığı). Farklı sürüm görülürse SW güncellemesi istenir. */
+  /* v139 doğrulayıcı bulgusu Y1: gezinme HTML'i tarayıcının HTTP önbelleğinden
+     (GitHub Pages max-age=600) ESKİ sürümle gelebiliyordu; o sürümün kovası
+     silinmişse sayfa modülleri yeni sürümden alırdı. Gezinmede HTML her zaman
+     sunucuya doğrulatılır (cache: 'no-cache' — koşullu istek, değişmemişse 304
+     ile ucuz). GitHub'ın CDN kenar önbelleği bununla aşılmaz (ASKIDA). */
+  const agIstegi = () => {
+    if (!gezinme) return e.request;
+    try { return new Request(e.request, { cache: 'no-cache' }); }
+    catch (h) { return new Request(e.request.url, { cache: 'no-cache', credentials: 'same-origin', redirect: 'manual' }); }
+  };
+  const agdanAl = () => fetch(agIstegi()).then(res => {
+    if (gezinme && res && res.ok && typeof res.clone === 'function') {
+      const kopya = res.clone();
+      bekle(Promise.resolve(kopya.text ? kopya.text() : '').then(metin => {
+        const m = /window\.__SURUM\s*=\s*'(v\d+)'/.exec(String(metin || ''));
+        if (m && m[1] === SURUM) return kovaAc().then(c => c.put(e.request, new Response(metin, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })));
+        if (m && m[1] !== SURUM && self.registration && self.registration.update) return self.registration.update().catch(() => {});
+      }).catch(() => {}));
+    }
     return res;
   });
-  const onbellek = () => caches.match(e.request, gezinme ? { ignoreSearch: true } : undefined).then(r => {
-    if (r) return r;
-    // index.html yedeği YALNIZ gezinme isteklerine. Eskiden her cache-miss'e HTML
-    // dönüyordu: çevrimdışında kapak istekleri HTML alıp onerror yolunu tetikliyordu.
-    if (gezinme) return caches.match('./index.html');
-    return undefined;
-  });
+  const onbellek = () => kovaAc().then(c => c.match(e.request, gezinme ? { ignoreSearch: true } : undefined)
+    .then(r => {
+      if (r) return r;
+      // index.html yedeği YALNIZ gezinme isteklerine. Eskiden her cache-miss'e HTML
+      // dönüyordu: çevrimdışında kapak istekleri HTML alıp onerror yolunu tetikliyordu.
+      if (gezinme) return c.match('./index.html');
+      return undefined;
+    }));
   const yedek = () => onbellek().then(r => r || new Response('', { status: 504, statusText: 'Cevrimdisi' }));
 
   if (onbellektenAcilan) {
-    // önbellek önce; ağ arkadan önbelleği tazeler (sonucu bu sayfaya verilmez)
-    e.respondWith(onbellek().then(r => {
-      const ag = agdanYaz().catch(() => undefined);
-      if (r) { if (e.waitUntil) { try { e.waitUntil(ag); } catch (h) { /* olay bitti */ } } return r; }
-      return ag.then(x => x || yedek());
-    }));
+    e.respondWith(onbellek().then(r => r || agdanAl().catch(yedek)));
     return;
   }
   if (!gezinme) {
-    e.respondWith(agdanYaz().catch(yedek));
+    e.respondWith(agdanAl().catch(yedek));
     return;
   }
+  bekle(eskiKovaTemizle());
   e.respondWith(new Promise(coz => {
     let bitti = false;
     const ver = (r, kaynak) => {
@@ -121,8 +258,8 @@ self.addEventListener('fetch', e => {
       if (kaynak === 'onbellek' && e.resultingClientId) istemciIsaretle(e.resultingClientId);
       coz(r); return true;
     };
-    const ag = agdanYaz();
-    if (e.waitUntil) { try { e.waitUntil(ag.catch(() => {})); } catch (h) { /* olay bitti */ } }
+    const ag = agdanAl();
+    bekle(ag.catch(() => {}));
     const zaman = setTimeout(() => {
       onbellek().then(r => { ver(r, 'onbellek'); }, () => {});   // kopya yoksa ağ beklenmeye devam
     }, GEZINME_SINIR_MS);

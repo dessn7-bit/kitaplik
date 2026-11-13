@@ -904,6 +904,11 @@
         return;
       }
     }
+    /* v139 YAZAR KAPISI (index.html yazarEksik — her giriş yolu aynı kural) */
+    if(!String(a.yazar || '').trim()){
+      if(typeof toast === 'function') toast('Yazarı bilinmiyor — eklenmedi; formdan yazarıyla ekleyebilirsin');
+      return;
+    }
     // katalog.js kodIsle emsali: normalize + push + depoKaydet + hepsiniCiz
     const yeni = kitapNormalize({ id: uid(), ad: a.ad, yazar: a.yazar || '',
       yayinevi: a.yayinevi || '', yil: a.yil || null, sayfa: a.sayfa || null,

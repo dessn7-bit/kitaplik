@@ -104,9 +104,32 @@ test.describe('G84 worker dayanıklılık (B1/B7)', () => {
 
 test.describe('G84 statik kilitler (B3/B4/B6)', () => {
 
-  test('B4: sw.js cache.put artık .catch\'li (yakalanmamış promise reddi kalmadı)', async () => {
-    const sw = fs.readFileSync(path.join(KOK, 'sw.js'), 'utf8');
-    expect(sw).toMatch(/c\.put\(e\.request, copy\)\)\.catch\(/);
+  test('B4: sw.js cache.put reddi yakalanmamış promise bırakmaz (v139: davranışla sınanır)', async () => {
+    /* v139'da yazım yolu değişti (kova saflığı: yalnız aynı sürümün gezinme
+       HTML'i yazılır); metin kalıbı yerine DAVRANIŞ: put hep reddeder, gezinme
+       isteği koşulur, işlenmemiş red sayısı 0 olmalı. */
+    const vm = require('vm');
+    const kod = fs.readFileSync(path.join(KOK, 'sw.js'), 'utf8');
+    const surum = /const CACHE = ONEK \+ '-(v\d+)'/.exec(kod)[1];
+    const dinleyici = {};
+    const kova = { put: () => Promise.reject(new Error('kota dolu')), match: async () => undefined, delete: async () => true };
+    const ctx = { self: { location: { origin: 'https://x.dev', pathname: '/pinakes/sw.js' }, registration: { update: async () => {} },
+        addEventListener: (t, f) => { dinleyici[t] = f; }, skipWaiting: () => {}, clients: { claim: () => {}, matchAll: async () => [] } },
+      caches: { open: async () => kova, keys: async () => [], has: async () => false, delete: async () => true },
+      fetch: async () => ({ ok: true, text: async () => "<script>window.__SURUM = '" + surum + "';</script>", clone() { return this; } }),
+      Response: class { constructor(g, o) { this.govde = g; Object.assign(this, o || {}); } }, Request: class { constructor(i, o) { this.url = (i && i.url) || i; this.mode = i && i.mode === 'navigate' ? 'same-origin' : (i && i.mode); Object.assign(this, o || {}); } }, URL, console, setTimeout, clearTimeout, Set, Map, Promise };
+    vm.createContext(ctx); vm.runInContext(kod, ctx);
+    const redler = []; const dinle = r => redler.push(r);
+    process.on('unhandledRejection', dinle);
+    try {
+      /* waitUntil VERİLMEZ: red waitUntil'e emanet edilirse orada tüketilir ve
+         eksik .catch görünmez (mutasyon denetimi böyle kaçırdı) — zincir kendi
+         başına yakalamalı. */
+      let soz = null;
+      dinleyici.fetch({ request: { url: 'https://x.dev/pinakes/index.html', method: 'GET', mode: 'navigate' }, respondWith: p => { soz = p; } });
+      await soz; await new Promise(r => setTimeout(r, 100));
+    } finally { process.off('unhandledRejection', dinle); }
+    expect(redler.length).toBe(0);
   });
 
   test('B6: fikir.js\'te yerel kacir tanımı/çağrısı YOK, esc() kullanılıyor; esc çekirdekte fikir.js\'ten ÖNCE', async () => {

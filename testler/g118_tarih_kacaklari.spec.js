@@ -33,7 +33,7 @@
 const fs = require('fs');
 const path = require('path');
 const { test, expect, tohumla, sahteKitap, rafAc, ayarlarAc, ayrintilarAc,
-  kameraTaklit, dosyadanYukle, jsonDosya, bugunISO } = require('./yardim');
+  kameraTaklit, dosyadanYukle, jsonDosya, bugunISO, formYazarDoldur } = require('./yardim');
 
 const GR_BASLIK = 'Title,Author,ISBN13,My Rating,Number of Pages,Year Published,'
   + 'Date Read,Date Added,Bookshelves,Exclusive Shelf,My Review,Publisher';
@@ -134,6 +134,7 @@ test.describe('G118 tarih kaçakları (v126)', () => {
     await page.fill('#f-ad', 'Formdan Bitmiş');
     await page.click('[data-act="f-durum"][data-v="bitti"]');
     await expect(page.locator('#f-bit')).toHaveValue(bugunISO());   // GÖRÜNÜR
+    await formYazarDoldur(page);   // v139: yazar zorunlu (vakanın konusu değil)
     await page.click('[data-act="form-kaydet"]');
     await expect(page.locator('#toast')).toContainText('Kitap rafa eklendi');
     expect(await page.evaluate(() =>
@@ -147,6 +148,7 @@ test.describe('G118 tarih kaçakları (v126)', () => {
     await page.fill('#f-ad', 'Eski Okuma');
     await page.click('[data-act="f-durum"][data-v="bitti"]');
     await page.fill('#f-bit', '2019-04-04');
+    await formYazarDoldur(page);   // v139: yazar zorunlu (vakanın konusu değil)
     await page.click('[data-act="form-kaydet"]');
     await expect(page.locator('#toast')).toContainText('Kitap rafa eklendi');
     await expect(page.locator('#toast')).not.toContainText('bugün olarak yazıldı');

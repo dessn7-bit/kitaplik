@@ -10,6 +10,8 @@ const { test, expect, tohumla, sahteKitap, rafAc, rafaGec, ayarlarAc, tehlikeAc,
 
 const KOK = path.join(__dirname, '..');
 const DOSYA = 'test-results/g138';
+/* sayfa/SW sürümü kaynaktan okunur — her yayında test elle değişmez */
+const SURUM = /const CACHE = ONEK \+ '-(v\d+)'/.exec(fs.readFileSync(path.join(KOK, 'sw.js'), 'utf8'))[1];
 /* v137 (f5d785d) canlı sürümünden ölçüldü — v138 şemaya dokunmaz */
 const ANLIK_V137 = 13;
 const ALANLAR_V137 = ['ad','adTr','baslamaTarihi','bitisTarihi','cevirmen','ciltNo','dil','durum','eklenme','ertelemeTarihi','etiketler','g','gsG','guncelSayfa','id','isbn','kapak','kapakYerel','notlar','odunc','okumalar','oturumlar','ozetG','ozetUzunluk','ozetVar','puan','puanYok','raf','sahiplik','sayfa','seanslar','seri','silinenNotlar','tur','yayinevi','yazar','yil'];
@@ -149,7 +151,7 @@ test.describe('G138-A metin araması (metinara.js)', () => {
     await expect(page.locator('#mtModDugme')).toHaveAttribute('aria-pressed', 'true');
     await page.click('#mtModDugme');
     await expect(page.locator('#liste .kart')).toHaveCount(2);
-    expect(await page.evaluate(() => !!window.MiniSearch), 'kapatmak dizini silmez').toBe(true);
+    expect(await page.evaluate(() => window.__mt.isciAcik), 'kapatmak dizini silmez (v139: dizin işçide)').toBe(true);
     await page.fill('#arama', '');
     await expect(page.locator('#mtSecenek')).toBeHidden();
   });
@@ -199,7 +201,7 @@ test.describe('G138-A metin araması (metinara.js)', () => {
     await expect(page.locator('#liste .mt-satir')).toHaveAttribute('data-id', 'aias');
     await page.click('#panel-raf [data-act="filtre"][data-v="bitti"]');
     await expect(page.locator('#liste .mt-satir, #liste .mt-bos').first()).toBeVisible();
-    expect(await page.locator('#liste .mt-satir[data-id="aias"]').count()).toBe(0);
+    await expect(page.locator('#liste .mt-satir[data-id="aias"]')).toHaveCount(0);
     await page.evaluate(() => window.__mt.kaydetSimdi());
     expect(await page.evaluate(async () => (await indexedDB.databases()).map(x => x.name))).toContain('kk_metinara_v1');
     await ayarlarAc(page);
@@ -237,7 +239,7 @@ test.describe('G138-B hata kaydı (tani.js)', () => {
     await hataUret(page);
     await expect.poll(() => page.evaluate(() => window.__tani.oku().length)).toBe(1);
     const k = (await page.evaluate(() => window.__tani.oku()))[0];
-    expect(k).toMatchObject({ s: 'v138', tur: 'hata', d: 'g138_hata_uret.js', l: 6, n: 1 });
+    expect(k).toMatchObject({ s: SURUM, tur: 'hata', d: 'g138_hata_uret.js', l: 6, n: 1 });
     expect(k.m).toMatch(/^TypeError: /);
     expect(k.e).toBe('raf › detay');
     expect(Date.parse(k.z)).toBeGreaterThan(Date.now() - 60000);
@@ -338,7 +340,7 @@ test.describe('G138-B hata kaydı (tani.js)', () => {
     const [inen] = await Promise.all([page.waitForEvent('download'), page.click('#ayBolumTani [data-act="tn-disa"]')]);
     expect(inen.suggestedFilename()).toMatch(/^pinakes-tani-\d{4}-\d{2}-\d{2}\.json$/);
     const govde = JSON.parse(fs.readFileSync(await inen.path(), 'utf8'));
-    expect(govde).toMatchObject({ tur: 'pinakes-tani', surum: 'v138', kayitSayisi: 1 });
+    expect(govde).toMatchObject({ tur: 'pinakes-tani', surum: SURUM, kayitSayisi: 1 });
     expect(govde.kayitlar[0].m).toBe('Error: erken açılış hatası');
     await page.click('#ayBolumTani [data-act="tn-temizle"]');
     await expect(page.locator('#tnSayi')).toHaveText('Kayıtlı hata yok.');
@@ -374,9 +376,12 @@ function swKur(ayar) {
     fetch: (istek) => {
       sayac.fetch++;
       if (a.cevrimdisi) return Promise.reject(new TypeError('Failed to fetch'));
-      return new Promise(c => setTimeout(() => c({ clone: () => ({ govde: 'AG-' + anahtar(istek) }), govde: 'AG-' + anahtar(istek) }), a.gecikme || 0));
+      /* v139: gezinme yanıtı sürümlü HTML taşır — SW kovaya yalnız kendi sürümünü yazar */
+      const html = "<script>window.__SURUM = '" + (a.agSurum || SURUM) + "';</script>AG-" + anahtar(istek);
+      const yanit = () => ({ ok: true, govde: 'AG-' + anahtar(istek), text: async () => html, clone: () => yanit() });
+      return new Promise(c => setTimeout(() => c(yanit()), a.gecikme || 0));
     },
-    Response: class { constructor(g, o) { this.govde = g; Object.assign(this, o || {}); } },
+    Response: class { constructor(g, o) { this.govde = g; Object.assign(this, o || {}); } }, Request: class { constructor(i, o) { this.url = (i && i.url) || i; this.mode = i && i.mode === 'navigate' ? 'same-origin' : (i && i.mode); Object.assign(this, o || {}); } },
     URL, console, setTimeout, clearTimeout, Set, Map, Promise
   };
   vm.createContext(ctx);
@@ -404,7 +409,7 @@ test.describe('G138-C gezinme zaman aşımı (sw.js)', () => {
     expect(r.ms).toBeGreaterThanOrEqual(2400);
     expect(r.ms).toBeLessThan(3400);
     await Promise.all(r.bekleyen);
-    expect(k.depo.get(SAYFA).govde, 'arkadan tazelendi').toBe('AG-' + SAYFA);
+    expect(k.depo.get(SAYFA).govde, 'arkadan tazelendi (aynı sürüm)').toContain('AG-' + SAYFA);
   });
   test('C2) hızlı ağ: ağ yanıtı verilir (kayıtlı kopya beklenmez)', async () => {
     const k = swKur({ gecikme: 50, onbellek: { [SAYFA]: { govde: 'ESKI-SAYFA' } } });
@@ -499,17 +504,26 @@ test.describe('G138-C gerçek service worker (Chromium)', () => {
       await page.goto(taban);
       await page.evaluate(() => navigator.serviceWorker.ready);
       await page.reload();
-      expect(await page.evaluate(() => caches.keys())).toEqual(['kitaplik-v138']);
-      fs.writeFileSync(path.join(kok, 'sw.js'), sw.replace("'-v138'", "'-v999'"));
+      expect(await page.evaluate(() => caches.keys())).toEqual(['kitaplik-' + SURUM]);
+      fs.writeFileSync(path.join(kok, 'sw.js'), sw.replace("'-" + SURUM + "'", "'-v999'"));
+      /* v139: kurulum index.html sürümünü SW sürümüyle karşılaştırır — yayın ikisini birlikte değiştirir */
+      const ih = path.join(kok, 'index.html');
+      fs.writeFileSync(ih, fs.readFileSync(ih, 'utf8').replace("window.__SURUM = '" + SURUM + "'", "window.__SURUM = 'v999'"));
       yavas = true;   // yeni sürüm yavaş ağda gelir: sayfa önbellekten açılırken yeni sw kurulur
       const t0 = Date.now();
       await page.reload({ waitUntil: 'domcontentloaded' });
       expect(Date.now() - t0, 'yavaş ağda kayıtlı kopyadan açıldı').toBeLessThan(5000);
       await page.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update()));
-      await expect.poll(() => page.evaluate(() => caches.keys()), { timeout: 20000 }).toEqual(['kitaplik-v999']);
+      /* yeni SW kurulumu BİTSİN (kova kurulum başında oluşur — anahtara bakmak yetmez) */
+      await expect.poll(() => page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration();
+        return !r.installing && !r.waiting && !!r.active && r.active.state === 'activated'; }), { timeout: 30000 }).toBe(true);
+      /* v139: eski kova, onu kullanan sayfa AÇIKKEN silinmez (sürüm tutarlılığı) */
+      expect((await page.evaluate(() => caches.keys())).sort()).toEqual(['kitaplik-' + SURUM, 'kitaplik-v999'].sort());
       yavas = false;
       await page.reload({ waitUntil: 'domcontentloaded' });
       await expect(page.locator('.app-title')).toHaveText('Pinakes');
+      /* eski sürümle açık sayfa kalmadı → eski kova silinir */
+      await expect.poll(() => page.evaluate(() => caches.keys()), { timeout: 15000 }).toEqual(['kitaplik-v999']);
       expect(await page.evaluate(() => navigator.serviceWorker.controller && navigator.serviceWorker.controller.state)).toBe('activated');
     } finally { await ctx.close(); sunucu.close(); }
   });
@@ -560,7 +574,10 @@ test.describe('G138-E sözleşmeler', () => {
     const sw = fs.readFileSync(path.join(KOK, 'sw.js'), 'utf8');
     const tani = fs.readFileSync(path.join(KOK, 'tani.js'), 'utf8');
     const swSurum = /const CACHE = ONEK \+ '-(v\d+)'/.exec(sw)[1];
-    expect(/const SURUM = '(v\d+)'/.exec(tani)[1]).toBe(swSurum);
+    /* v139: sayfa sürümü index.html <head>'inde; tani.js oradan okur */
+    const html = fs.readFileSync(path.join(KOK, 'index.html'), 'utf8');
+    expect(/window\.__SURUM = '(v\d+)'/.exec(html)[1]).toBe(swSurum);
+    expect(tani).toContain('window.__SURUM');
     for (const d of ['./tani.js', './metinara.js', './minisearch.js']) expect(sw).toContain("'" + d + "'");
     const ms = fs.readFileSync(path.join(KOK, 'minisearch.js'), 'utf8');
     expect(ms.slice(0, 400)).toContain('MiniSearch 7.2.0 | MIT');

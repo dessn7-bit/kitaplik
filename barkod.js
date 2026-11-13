@@ -263,7 +263,7 @@
     if(yedekYukSozu) return yedekYukSozu;
     yedekYukSozu = new Promise(coz => {
       const s = document.createElement('script');
-      s.src = YEDEK_DOSYA;
+      s.src = window.__surumluYol ? window.__surumluYol(YEDEK_DOSYA) : YEDEK_DOSYA;   // v139: sayfanın sürümü (sw.js)
       s.onload = () => coz(!!window.ZXing);
       s.onerror = () => { yedekYukSozu = null; coz(false); };
       document.head.appendChild(s);

@@ -1951,7 +1951,7 @@
      özeti zaten taşır; kütüphane değiştikçe yeniden uygulamak değerli (v67). */
   async function iceHazirYukle(cfg){
     let y = null;
-    try{ y = await fetch(cfg.hazirYol); }catch(e){ /* ağ hatası hemen altta ele alınıyor (!y dalı) — kasıtlı */ }
+    try{ y = await fetch(window.__surumluYol ? window.__surumluYol(cfg.hazirYol) : cfg.hazirYol); }catch(e){ /* ağ hatası hemen altta ele alınıyor (!y dalı) — kasıtlı */ }
     if(!y || !y.ok){
       bildir('Hazır liste okunamadı — uygulamanın güncel sürümü ve bir kez internet gerekli');
       return;
@@ -2453,6 +2453,30 @@
     const plan = Object.assign(kyPlanKur(y, ek.ozetZorla), ek);
     kyPlan = plan;
     kyOnizleCiz(plan);
+  }
+  /* v139 DIŞA AKTARMA ÖN DENETİMİ: uygulamanın ürettiği dosya uygulamanın
+     KENDİ içe aktarmasından (Tam değiştir = kyDogrula, katı) geçmeli. İndirme
+     öncesi denetlenir; geçmiyorsa sorunlu kayıtlar ADIYLA gösterilir, kullanıcı
+     "Yine de indir" ya da "Vazgeç" der. Yedek alma ENGELLENMEZ (yedeksiz kalmak
+     daha kötü) ama sessiz de geçilmez. */
+  let kyDisaBekleyen = null;
+  function kyDisaDenetle(govde, indir){
+    /* Boş kütüphanenin yedeği meşrudur: "hiç kitap yok" yalnız Tam değiştir'in
+       boşaltma korumasıdır, dosyanın bozukluğu değil — ön denetimde sayılmaz. */
+    const h = kyDogrula(govde, false).filter(m => m.indexOf('hiç kitap yok') === -1);
+    if(!h.length){ indir(); return true; }
+    kyDisaBekleyen = indir;
+    ortuKur('kyDisaOrtu', 'İndirmeden önce — doğrulama');
+    const g = document.getElementById('kyDisaOrtuGovde');
+    if(g) g.innerHTML =
+      '<div class="ky-ozet">Bu dosya Pinakes\'in kendi içe aktarmasından (<b>Tam değiştir</b>) <b>geçmez</b>:</div>' +
+      '<ul class="ky-hata">' + h.map(x => '<li>' + x + '</li>').join('') + '</ul>' +
+      '<p class="ky-uyari">Kaydı aç, yazarını ekle (bilinmiyorsa "Anonim"), sonra yeniden indir. Yine de indirirsen ' +
+        'dosya Tam değiştir ile yüklenemez; Birleştir yalnız geçerli kayıtları alır.</p>' +
+      '<div class="form-alt"><button class="btn btn-cerceve" data-act="ky-disa-vazgec" style="flex:1">Vazgeç</button>' +
+        '<button class="btn btn-cerceve" data-act="ky-disa-indir" style="flex:1">Yine de indir</button></div>';
+    ac('kyDisaOrtu');
+    return false;
   }
   function kyHataCiz(hatalar, dosyaAdi){
     kyPlan = null;
@@ -3498,7 +3522,15 @@
         bulunan.push({ tip: 'birlestir', sayi: g.kitaplar.length });
         bulunan.push({ tip: 'degistir', sayi: g.kitaplar.length });
       }
-      return { bulunan, hata: bulunan.length ? '' : 'liste-yok' };
+      /* v139: yazarsız kayıtlar ÖNİZLEMEDE adıyla söylenir. Birleştir onları
+         EKLEMEZ, Tam değiştir dosyayı hiç kabul etmez (kyDogrula) — iki yol
+         aynı kuralı uygular (13 Kasım: Birleştir kabul edip Tam değiştir
+         reddediyordu). */
+      const yazarsiz = Array.isArray(g.kitaplar)
+        ? g.kitaplar.filter(k => k && typeof k === 'object' && String(k.ad || '').trim() && !String(k.yazar || '').trim())
+            .map(k => String(k.ad).trim())
+        : [];
+      return { bulunan, hata: bulunan.length ? '' : 'liste-yok', yazarsiz };
     }
     /* JSON değil → Goodreads CSV mi? goodreadsAktar'ın KENDİ kapısının aynısı:
        Title + Author sütunları şart. Başlık ilk satırda; satır sonu biçimine
@@ -3551,10 +3583,18 @@
               (t.geriAl ? 'Yazımdan hemen önce anlık kopya alınır, tek adımda geri alınabilir.'
                         : 'Geri alınamaz.') + '</div>'
             : '') +
+          ((b.tip === 'birlestir' || b.tip === 'degistir') && (sonuc.yazarsiz || []).length
+            ? '<div class="dy-uyari dy-yazarsiz">' + esc(sonuc.yazarsiz.length) + ' kayıtta yazar yok: ' +
+              esc(sonuc.yazarsiz.slice(0, 5).join(', ')) + (sonuc.yazarsiz.length > 5 ? ' …' : '') + ' — ' +
+              (b.tip === 'birlestir' ? 'bu kayıtlar EKLENMEZ.' : 'tam değiştirme dosyayı kabul etmez (düğme nedenleri listeler, hiçbir şey yazmaz).') + '</div>'
+            : '') +
           /* Hepsi ÇERÇEVELİ (g29/g30/g48: pencere başına TEK birincil, o da
              "JSON indir"). Zaten doğrusu bu: kart bir SORU soruyor, iki varış
              da eşit derecede geçerli. Öneri düğme dolgusuyla değil SIRAYLA
              (yıkıcı olmayan önce) ve silenin uyarı şeridiyle anlatılıyor. */
+          /* v139: düğme AÇIK kalır (pasif yapmak denendi, geri alındı): basınca
+             doğrulama penceresi reddin TÜM nedenlerini adlarıyla listeler (g95-a
+             bu akışı sınar); önizleme uyarısı bunu önceden söyler. */
           '<button class="btn btn-cerceve" data-act="dy-calistir" data-v="'
             + b.tip + '">' + esc(t.dugme) + '</button>' +
           '</div>';
@@ -3826,6 +3866,8 @@
         case 'zg-aday-tum': adayDegistir('tum'); break;
         case 'ky-uygula': kyUygula(); break;
         case 'ky-vazgec': kyVazgec(); break;
+        case 'ky-disa-indir': { const f = kyDisaBekleyen; kyDisaBekleyen = null; kapat('kyDisaOrtu'); if(f) f(); break; }
+        case 'ky-disa-vazgec': kyDisaBekleyen = null; kapat('kyDisaOrtu'); break;
         case 'ky-geri': kyGeriBaslat(); break;
         case 'zg-oto-liste':
           ortuKur('zgOtoOrtu', 'Otomatik atanan türler');
@@ -4014,7 +4056,7 @@
       onto: (icePlan.onto || []).length, kaynak: (icePlan.kaynak || []).length, ayni: icePlan.ayni,
       gecersiz: icePlan.gecersiz, kaynakBozuk: icePlan.kaynakBozuk || 0 } : null };
   /* v100: kütüphane dosyası (tam değiştirme) test kancaları — hiçbiri yazmaz */
-  window.__ky = { dogrula: kyDogrula, planKur: kyPlanKur, iz: kyIz, anlikOku: kyAnlikOku,
+  window.__ky = { dogrula: kyDogrula, disaDenetle: kyDisaDenetle, planKur: kyPlanKur, iz: kyIz, anlikOku: kyAnlikOku,
     ozetGirisleri: kyOzetGirisleri, DB_AD: KY_DB_AD, MAGAZA: KY_MAGAZA, ANAHTAR: KY_ANAHTAR,
     ozetFarki: kyOzetFarki };
   /* v137: otomatik yedekten geri yükleme girişi — ÖNİZLEME açar, kendisi yazmaz */

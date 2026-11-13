@@ -111,7 +111,7 @@ function swKurCok(baslangicKovalar) {
       match: async i => { for (const m of kovalar.values()) { const v = m.get(i.url || i); if (v) return v; } return undefined; }
     },
     fetch: async i => { agIstekleri.push(i.url || i); return { tip: 'ag', clone: () => ({ tip: 'ag-kopya' }) }; },
-    Response: class { constructor(g, o) { this.govde = g; Object.assign(this, o || {}); } },
+    Response: class { constructor(g, o) { this.govde = g; Object.assign(this, o || {}); } }, Request: class { constructor(i, o) { this.url = (i && i.url) || i; this.mode = i && i.mode === 'navigate' ? 'same-origin' : (i && i.mode); Object.assign(this, o || {}); } },
     URL, console
   };
   vm.createContext(ctx);
@@ -144,11 +144,13 @@ test.describe('G50 sw sözleşmeleri', () => {
     /* v94: CACHE artık literal değil ONEK + '-v##' — sandbox location'sız,
        önek varsayılan 'kitaplik' (g86 kilidi); sürüm kaynaktan çekilir. */
     const simdiki = 'kitaplik-v' + SW_KAYNAK.match(/const CACHE = ONEK \+ '-v(\d+)'/)[1];
-    const k = swKurCok(['kitaplik-v0-bayat', 'kk_ocr_paket_v1', simdiki]);
+    /* v139: bayat kova gerçek ad biçiminde (ONEK-vNNN; git geçmişindeki tüm
+       CACHE adları bu biçimde). Eski SW artık yalnız KÜÇÜK numaralı sürümü siler. */
+    const k = swKurCok(['kitaplik-v0', 'kk_ocr_paket_v1', simdiki]);
     const bekleyen = [];
     k.dinleyici.activate({ waitUntil: p => bekleyen.push(p) });
     await Promise.all(bekleyen);
-    expect(k.silinen).toContain('kitaplik-v0-bayat');
+    expect(k.silinen).toContain('kitaplik-v0');
     expect(k.silinen).not.toContain('kk_ocr_paket_v1');
     expect([...k.kovalar.keys()]).toContain('kk_ocr_paket_v1');
   });

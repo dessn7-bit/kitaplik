@@ -1,7 +1,7 @@
 'use strict';
 const fs = require('fs');
 const { test, expect, tohumla, sahteKitap, kameraTaklit,
-  bugunISO, rafAc, rafYenile, ayarlarAc, ayrintilarAc } = require('./yardim');
+  bugunISO, rafAc, rafYenile, ayarlarAc, ayrintilarAc, formYazarDoldur } = require('./yardim');
 
 const YIL = new Date().getFullYear();
 const ISBN = '9780132350884';
@@ -79,6 +79,7 @@ test.describe('G15 M2 — elle ISBN', () => {
     await formAc(page);
     await page.fill('#f-ad', 'ISBN Kitabı');
     await page.fill('#f-isbn', '978-0-13-235088-4');
+    await formYazarDoldur(page);   // v139: yazar zorunlu (vakanın konusu değil)
     await page.click('[data-act="form-kaydet"]');
     expect(await page.evaluate(() => veri.kitaplar[0].isbn)).toBe(ISBN);   // ayraçlar temizlendi
     await rafYenile(page);
@@ -107,6 +108,7 @@ test.describe('G15 M2 — elle ISBN', () => {
     await ayrintilarAc(page);
     await page.fill('#f-ad', 'İkinci Baskı');
     await page.fill('#f-isbn', ISBN);
+    await formYazarDoldur(page);   // v139: yazar zorunlu (vakanın konusu değil)
     await page.click('[data-act="form-kaydet"]');
     await expect(page.locator('#ortuIkiz')).toHaveClass(/acik/);
     await expect(page.locator('#ikNot')).toContainText('Aynı ISBN');
@@ -194,6 +196,7 @@ test.describe('G15 M4 — seri ve cilt takibi', () => {
     await page.fill('#f-ad', 'Swann’ların Tarafı');
     await page.fill('#f-seri', 'Kayıp Zamanın İzinde');
     await page.fill('#f-cilt', '1');
+    await formYazarDoldur(page);   // v139: yazar zorunlu (vakanın konusu değil)
     await page.click('[data-act="form-kaydet"]');
     await rafYenile(page);
     const k = await page.evaluate(() => veri.kitaplar[0]);
@@ -248,6 +251,7 @@ test.describe('G15 M5 — sahiplik ve istek listesi', () => {
     await formAc(page);
     await page.fill('#f-ad', 'Alınacak Kitap');
     await page.selectOption('#f-sahiplik', 'istek');
+    await formYazarDoldur(page);   // v139: yazar zorunlu (vakanın konusu değil)
     await page.click('[data-act="form-kaydet"]');
     expect(await page.evaluate(() => veri.kitaplar[0].sahiplik)).toBe('istek');
     await rafYenile(page);

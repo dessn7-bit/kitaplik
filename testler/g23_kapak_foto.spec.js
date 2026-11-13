@@ -1,6 +1,6 @@
 'use strict';
 const { test, expect, tohumla, sahteKitap,
-  onaylariKabulEt, rafAc, rafYenile, ayarlarAc, ayrintilarAc, silOnayla } = require('./yardim');
+  onaylariKabulEt, rafAc, rafYenile, ayarlarAc, ayrintilarAc, silOnayla, formYazarDoldur } = require('./yardim');
 
 /* G23 — kendi kapak fotoğrafı (kapak.js, kp- ad alanı)
    Fotoğraflar IndexedDB'de (kk_kapak_v1), localStorage ve senkron gövdesine girmez;
@@ -293,6 +293,7 @@ test.describe('G23 kendi kapak fotoğrafı', () => {
     // onay kaydetmez: fotoğraf beklemede, şeritte görünür
     await expect(page.locator('#kpFormDurum')).toContainText('Fotoğraf hazır');
     expect(await idbAnahtarlari(page)).toEqual([]);
+    await formYazarDoldur(page);   // v139: yazar zorunlu (vakanın konusu değil)
     await page.click('#ortuForm [data-act="form-kaydet"]');
     await expect(page.locator('#toast')).toContainText('Kitap rafa eklendi');
     await expect.poll(async () => page.evaluate(() =>

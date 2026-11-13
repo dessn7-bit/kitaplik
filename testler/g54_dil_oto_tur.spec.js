@@ -32,7 +32,7 @@
     Mutasyon 2: index.html formKaydet'teki otoTur çağrısı kaldırılır →
     kategoriden-tür, tek-istek ve gecikmesiz-kayıt vakaları kırmızı.) */
 const { test, expect, tohumla, sahteKitap, bugunISO, rafAc, ayarlarAc,
-  ayrintilarAc, kameraYok } = require('./yardim');
+  ayrintilarAc, kameraYok, formYazarDoldur } = require('./yardim');
 
 function bitmis(ek) {
   return sahteKitap(Object.assign({ durum: 'bitti', bitisTarihi: bugunISO(-30) }, ek));
@@ -217,6 +217,7 @@ test.describe('G54 D2 — yeni kitaba otomatik tür', () => {
     await page.fill('#f-ad', 'Elle Girilen Kitap');
     await ayrintilarAc(page);
     await page.fill('#f-tur', 'Anı');
+    await formYazarDoldur(page);   // v139: yazar zorunlu (vakanın konusu değil)
     await page.click('[data-act="form-kaydet"]');
     await expect(page.locator('#toast')).toContainText('Kitap rafa eklendi');
     await page.waitForTimeout(600);
@@ -241,6 +242,7 @@ test.describe('G54 D2 — yeni kitaba otomatik tür', () => {
     });
     page.__agAyar.turler = TURLER;
     await page.fill('#f-ad', 'Yarış Kitabı');
+    await formYazarDoldur(page);   // v139: yazar zorunlu (vakanın konusu değil)
     await page.click('[data-act="form-kaydet"]');   // tür boş → motor kuyruğa girdi
     await expect(page.locator('#toast')).toContainText('Kitap rafa eklendi');
     // yanıt yoldayken kullanıcı türü elle doldurdu (detay/düzenleme yolunun durum eşdeğeri)

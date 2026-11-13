@@ -10,6 +10,12 @@
    window.__KK_IZ = true denince konuşur. Ayarlar'da düğmesi BİLEREK yok:
    normal kullanıcıda hiçbir şey değişmesin. */
 function _iz(yer, e){ if(window.__KK_IZ) console.warn('[kk]', yer, e); }
+/* v139 SAYFA SÜRÜMÜ — sw.js CACHE sürümüyle AYNI (g139 vakası kilitler). Sayfa
+   tembel yüklediği her dosyayı bu sürümle ister (?surum=); sw.js o sürümün
+   kovasından verir — önbellekten eski sürümle açılmış sayfa, aynı oturumda
+   yeni sürüm kurulsa bile kendi sürümünün dosyalarını alır (sw.js tasarım notu). */
+window.__SURUM = 'v139';
+window.__surumluYol = function(yol){ return yol + (yol.indexOf('?') === -1 ? '?' : '&') + 'surum=' + window.__SURUM; };
 /* v138 TANI TAMPONU: yakalanmayan hata/red tani.js yüklenene kadar burada
    birikir (çekirdek betiğin açılış hataları da kayda girsin). tani.js tamponu
    boşaltır ve null yapar; sonrası doğrudan tani.js'in dinleyicisine gider. */
@@ -2573,6 +2579,7 @@ function depoKaydet(){
      metin dizini açıksa imza farkıyla yalnız değişen kitap yenilenir
      (dizin kapalıysa çağrı hiçbir iş yapmaz). */
   if(window.__mt) window.__mt.degisti();
+  if(window.__tani) window.__tani.metinDegisti();   // v139: yeni not metni hemen maskeleme listesinde
   try{ localStorage.setItem(DEPO, JSON.stringify(veri)); kotaUyariGizle(); return true; }
   catch(e){ kotaUyariGoster(); return false; }
 }
@@ -2723,6 +2730,7 @@ function ozBellekKoy(id, m, g, o, ek){
   /* v138: özet/ontoloji metnine giden HER yol buradan geçer (kullanıcı yazımı,
      senkron, içe aktarım, göç) — metin dizini açıksa yalnız bu kitap yenilenir. */
   if(window.__mt) window.__mt.degisti(id);
+  if(window.__tani) window.__tani.metinDegisti();   // v139: tanı maskeleme listesi kayıt ANINDA tazelenir
 }
 /* IDB kaydı: m, g, o DAİMA (v81 biçimiyle geriye uyumlu); c/k/s/d yalnız doluysa. */
 function ozKayitIdb(m, g, o, ek){
@@ -2834,6 +2842,10 @@ window.__ozet = {
   oku(id){ const k = ozetBellek.get(String(id)); return k ? k.m : ''; },
   okuOnto(id){ const k = ozetBellek.get(String(id)); return k ? (k.o || '') : ''; },   // v81: o'suz eski kayıt '' döner
   okuKatli(id){ return ozetKatli.get(String(id)) || ''; },
+  /* v139: bellekteki TÜM özet kimlikleri — sahipsiz (kitabı silinmiş) kayıtlar
+     dahil. tani.js maskeleme listesi bunu kullanır: sahipsiz özetin metni de
+     hata kaydına sızmasın. */
+  katliIdler(){ return Array.from(ozetKatli.keys()); },
   damga(id){ const k = ozetBellek.get(String(id)); return k ? k.g : 0; },
   /* KULLANICI yazımı: IDB önce (kalıcılık), başarılıysa bellek + kitap
      işaretleri + depoKaydet. k.g BASILMAZ (v80 kararı): özet artık kitap
@@ -4517,6 +4529,17 @@ function puanCiz(){
 function formKaydet(){
   const ad = document.getElementById('f-ad').value.trim();
   if(!ad){ toast('Kitap adı boş olamaz'); return; }
+  /* v139: yazar ZORUNLU (yazarEksik kuralı — her giriş yolu aynı). Yazarı
+     bilinmeyen eser için "Anonim" yazılabilir. */
+  if(!document.getElementById('f-yazar').value.trim()){
+    /* Yazar alanı yeni kitapta katlı "Ayrıntılar" içinde — kullanıcı alanı
+       görebilsin diye bölüm açılır, alana odaklanılır (v139 testi yakaladı). */
+    const ayr = document.getElementById('fAyrintilar');
+    if(ayr && !ayr.open) ayr.open = true;
+    toast('Yazar boş olamaz — bilinmiyorsa "Anonim" yaz');
+    document.getElementById('f-yazar').focus();
+    return;
+  }
   const sayfaHam = document.getElementById('f-sayfa').value;
   const sayfa = sayfaHam ? Math.max(1, parseInt(sayfaHam)) : null;
   let bas = document.getElementById('f-bas').value || null;
@@ -6187,8 +6210,12 @@ async function tasimaYedegiUret(){
 async function tasimaYedegiIndir(){
   toast('Taşıma yedeği hazırlanıyor…');
   const govde = await tasimaYedegiUret();
-  dosyaIndir(JSON.stringify(govde), `pinakes-tasima-${bugun()}.json`, 'application/json');
-  toast('Taşıma yedeği indirildi — yeni adreste karşılama ekranından yükle');
+  const indir = () => {
+    dosyaIndir(JSON.stringify(govde), `pinakes-tasima-${bugun()}.json`, 'application/json');
+    toast('Taşıma yedeği indirildi — yeni adreste karşılama ekranından yükle');
+  };
+  /* v139: indirmeden önce uygulamanın kendi içe aktarma doğrulaması (zengin.js) */
+  if(window.__ky && window.__ky.disaDenetle) window.__ky.disaDenetle(govde, indir); else indir();
 }
 let tasimaRapor = null;   // kk-ice-bitti detayı — karşılama rapor modu
 function tasimaKarsilamaTazele(){
@@ -6230,10 +6257,14 @@ function disaAktar(){
      vardı; "yedek al → geri yükle" turunda tema/görünüm/tipografi sessizce
      kayboluyordu. Geri yükleme dalı (iceAktar) zaten y.tercihler okuyordu —
      eksik olan üretim tarafıydı. */
-  dosyaIndir(JSON.stringify({ surum: YEDEK_SURUM, tarih:new Date().toISOString(), ...veri,
-      ozetler: window.__ozet.hepsiDisa(), tercihler: tercihleriTopla() }, null, 2),
-    `pinakes-yedek-${bugun()}.json`, 'application/json');
-  toast('Yedek indirildi');
+  const govde = { surum: YEDEK_SURUM, tarih:new Date().toISOString(), ...veri,
+      ozetler: window.__ozet.hepsiDisa(), tercihler: tercihleriTopla() };
+  const indir = () => {
+    dosyaIndir(JSON.stringify(govde, null, 2), `pinakes-yedek-${bugun()}.json`, 'application/json');
+    toast('Yedek indirildi');
+  };
+  /* v139: indirmeden önce uygulamanın kendi içe aktarma doğrulaması (zengin.js) */
+  if(window.__ky && window.__ky.disaDenetle) window.__ky.disaDenetle(govde, indir); else indir();
 }
 function csvAktar(){
   const b = s => `"${String(s ?? '').replace(/"/g,'""')}"`;
@@ -6313,6 +6344,21 @@ function notlariMdAktar(sadeceAlinti){
   toast(sadeceAlinti ? 'Alıntılar indirildi' : 'Alıntı ve notlar indirildi');
   return true;
 }
+/* ---------- v139 YAZAR ZORUNLULUĞU — tek kural, her giriş yolu ----------
+   Tam değiştir (zengin.js kyDogrula) her kayıtta ad + yazar ister. Kural
+   uygulamanın her giriş yolunda AYNI olmalı; yoksa uygulama kendi dışa
+   aktardığı dosyayı içe alamaz (13 Kasım 2026: Birleştir yazarsız kaydı
+   kabul etti, sonraki taşıma/JSON çıktısı Tam değiştir'den geçmedi).
+   Yollar: form · Birleştir · Goodreads · seri tarama (katalog.js) · Keşfet.
+   İstisna (bilinçli): senkron birleşimi, silinen kaydı geri alma, Tam
+   değiştir'in Geri al anlık kopyası ve otomatik yedekten geri yükleme —
+   uygulamanın KENDİ verisini geri getiren yollar; kaydı düşürmek veri
+   kaybıdır (ASKIDA.md A6). */
+function yazarEksik(k){ return !String((k && k.yazar) == null ? '' : k.yazar).trim(); }
+function yazarsizCumle(adlar){
+  if(!adlar || !adlar.length) return '';
+  return ` · ${adlar.length} kayıt yazarsız olduğu için eklenmedi: ${adlar.slice(0, 3).join(', ')}${adlar.length > 3 ? ' …' : ''}`;
+}
 function iceAktar(dosya){
   const okuyucu = new FileReader();
   okuyucu.onload = () => {
@@ -6320,6 +6366,7 @@ function iceAktar(dosya){
       const y = JSON.parse(okuyucu.result);
       if(!y || !Array.isArray(y.kitaplar)) throw new Error('biçim');
       let eklendi = 0, notSayisi = 0, tarihsizGiren = 0;
+      const yazarsizlar = [];   // v139: Birleştir yazarsız kaydı EKLEMEZ (Tam değiştir ile aynı kural)
       const anah = k => katla(k.ad + '|' + (k.yazar||''));
       const mevcut = new Set(veri.kitaplar.map(anah));
       const mevcutIdler = new Set(veri.kitaplar.map(k => k.id));
@@ -6328,7 +6375,8 @@ function iceAktar(dosya){
       const yerelIdKitap = new Map(veri.kitaplar.map(x => [x.id, x]));
       y.kitaplar.forEach(k => {
         // 1) Aynı kitap (ad+yazar) zaten varsa atla — mükerrer kayıt olmasın.
-        if(!k || !k.ad || mevcut.has(anah(k))){
+        /* v139: ad boşluktan ibaretse de geçersiz (Tam değiştir kırpılmış adı ister) */
+        if(!k || !String(k.ad == null ? '' : k.ad).trim() || mevcut.has(anah(k))){
           /* v86: atlanan kitabın özeti yalnız id yereldeki AYNI kitaba aitse
              yazılabilir (normal yedek geri yüklemesi — damga kapısı korur).
              Id yerelde yoksa özet YETİM kalır (süpürücü siler), yerelde BAŞKA
@@ -6339,6 +6387,10 @@ function iceAktar(dosya){
           }
           return;
         }
+        /* 1b) v139 YAZAR KAPISI: yazarsız kayıt eklenmez, adı toast'ta söylenir.
+           Uygulamanın kendi çıktısı Tam değiştir'den (kyDogrula) geçmeli; buradan
+           giren yazarsız kayıt sonraki yedeği kendi içe aktarmasına sokamıyordu. */
+        if(yazarEksik(k)){ yazarsizlar.push(String(k.ad).trim()); if(k.id) disiKalan.add(String(k.id)); return; }
         // 2) Farklı kitap ama id çakışıyorsa YENİ id ver: aynı id'li iki kayıt
         //    senkron birleştirmesinde birbirini yok ediyor, tek "Sil" ikisini birden siliyordu.
         const cakisti = mevcutIdler.has(k.id);
@@ -6427,9 +6479,10 @@ function iceAktar(dosya){
           { if(typeof tipografiCiz === 'function') tipografiCiz(); }
       }catch(e){}
       depoKaydet(); hepsiniCiz();
-      toast(eklendi
+      toast((eklendi
         ? `${eklendi} kitap geri yüklendi${tarihsizGirenCumle(tarihsizGiren)}`
-        : 'Yeni kitap yok — hepsi zaten kayıtlı');
+        : (yazarsizlar.length ? 'Yeni kitap eklenmedi' : 'Yeni kitap yok — hepsi zaten kayıtlı'))
+        + yazarsizCumle(yazarsizlar));
       /* v94: doğrulama özeti — asenkron yazımlar bitince olayla duyurulur;
          taşıma karşılaması bunu rakam ekranına çevirir. Hata da duyurur
          (dinleyen yoksa zararsız). */
@@ -6486,10 +6539,12 @@ function goodreadsAktar(dosya){
       const mevcut = new Set(veri.kitaplar.map(anah));
       const RAF = { 'read':'bitti', 'currently-reading':'okunuyor', 'to-read':'okunacak' };
       let eklendi = 0, atlandi = 0, tarihsizGiren = 0;
+      const yazarsizlar = [];   // v139: yazar kapısı (iceAktar ile aynı)
       for(const row of tablo.slice(1)){
         const ad = al(row, 'Title');
         if(!ad){ continue; }
         const yazar = al(row, 'Author');
+        if(!yazar){ yazarsizlar.push(ad); continue; }
         if(mevcut.has(katla(ad + '|' + yazar))){ atlandi++; continue; }
         const raf = al(row, 'Exclusive Shelf');
         const durumu = RAF[raf] || 'okunacak';
@@ -6524,9 +6579,10 @@ function goodreadsAktar(dosya){
         taslakAday(k.id);   // v82: sıralı kuyruk, kitap başına ≥3 sn ara
       }
       depoKaydet(); hepsiniCiz();
-      toast(eklendi
+      toast((eklendi
         ? `Goodreads'ten ${eklendi} kitap aktarıldı${atlandi ? `, ${atlandi} zaten kayıtlıydı` : ''}${tarihsizGirenCumle(tarihsizGiren)}`
-        : (atlandi ? 'Hepsi zaten kayıtlı — yeni kitap yok' : 'Aktarılacak kitap bulunamadı'));
+        : (atlandi ? 'Hepsi zaten kayıtlı — yeni kitap yok' : 'Aktarılacak kitap bulunamadı'))
+        + yazarsizCumle(yazarsizlar));
     }catch(e){ toast('Dosya okunamadı — Goodreads Export Library CSV dosyası olmalı'); }
   };
   okuyucu.readAsText(dosya);
@@ -7889,6 +7945,21 @@ document.getElementById('ortuAyar').addEventListener('click', e => {
 if('serviceWorker' in navigator){
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
+    /* v139: açılışta SW'ye "eski kova temizliği zamanı" — yenilenen sekmenin
+       eski belgesi artık kapandı; o sürümü kullanan sayfa kalmadıysa eski
+       kova silinir (sw.js eskiKovaTemizle). */
+    try{
+      if(navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ tur: 'surum-temizlik' });
+    }catch(e){ /* SW yok/denetimsiz — temizlik bir sonraki gezinmede */ }
+  });
+  /* v139: geri-ileri önbelleğinden (bfcache) dönen sayfa SW'nin açık sayfa
+     listesinde görünmeyebilir; o arada sürümünün kovası silinmiş olabilir.
+     Kova yoksa sayfa yenilenir — eski sayfa yeni sürümün modülleriyle
+     çalışmaz (doğrulayıcı bulgusu). */
+  window.addEventListener('pageshow', e => {
+    if(!e.persisted || !window.caches) return;
+    const onek = location.pathname.indexOf('/pinakes/') === 0 ? 'pinakes' : 'kitaplik';
+    caches.has(onek + '-' + window.__SURUM).then(var_ => { if(!var_ && navigator.serviceWorker.controller) location.reload(); }).catch(() => {});
   });
   /* Bildirime tıklanınca açık sekme varsa SW odaklayıp bu mesajı yollar:
      doğrudan Alıntılar sekmesi + tekrar kutusu. (Sekme kapalıysa SW,
@@ -8034,6 +8105,7 @@ geriKur();
 <script src="./baski.js"></script>
 <!-- v138: metin araması. minisearch.js BURADA YÜKLENMEZ — ilk metin aramasında
      metinara.js kendisi ekler (açılış maliyeti sıfır). -->
+<script src="./metinara-dil.js"></script>
 <script src="./metinara.js"></script>
 <!-- Ana Sayfa'nın ikinci çizimi. İlk çizim (hepsiniCiz) eklentilerden ÖNCE
      koşuyor: o anda window.__tekrar / __oneri / __oturum henüz yok, bu yüzden

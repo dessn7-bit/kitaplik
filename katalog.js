@@ -239,6 +239,13 @@
       }
       return;
     }
+    /* v139 YAZAR KAPISI (index.html yazarEksik — her giriş yolu aynı kural):
+       kaynak yazar vermediyse kayıt EKLENMEZ; kullanıcı formdan yazarla ekler. */
+    if(!String(k.yazar || '').trim()){
+      if(not) not.textContent = 'ISBN ' + t + ' bulundu ama yazarı kaynakta yok — "' + k.ad + '" formdan yazarıyla eklenebilir.';
+      bildir('Yazarı bulunamadı — eklenmedi: ' + k.ad);
+      return;
+    }
     const eski = zatenVar(t, k.ad, k.yazar);
     if(eski){
       if(not) not.textContent = 'Zaten kayıtlı: ' + k.ad;

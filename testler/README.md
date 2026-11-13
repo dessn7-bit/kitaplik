@@ -59,6 +59,10 @@ koşar (temiz localStorage), service worker **engellidir** (`serviceWorkers:'blo
 
 | g138_metin_arama | v138: metinara.js özet/ontoloji/not kelime araması (dört örnek arama, yumuşama kuralı + bilinen yanlış eşleşme "kanat→Kanada", İ/ı, tek kitap güncelleme + IDB'den yükleme, ad/yazar araması değişmedi, ilgili sekmeye gitme, açılışta yük yok, kaçış, 551/320 px) · tani.js hata kaydı (yakalama, kişisel veri yok, 200 sınırı, erken tampon, Ayarlar ▸ Tanı, dışa aktarma) · sw.js gezinme 2,5 sn sınırı (vm sandbox + GERÇEK service worker: yavaş ağ, çevrimdışı, güncelleme akışı) · rakamlı ad sıralaması · content-visibility + kaydırma çapası · senkron şeması değişmedi |
 
+| g139_surum_ek_yazar | v139: sürüm karışması (GERÇEK service worker: eski sürümle açık sayfa + yeni sürüm kurulumu → tembel modül eski sürümden, yenileyince yeni, eski kova sonra silinir, çevrimdışı) + vm (sürümlü istek, kova saflığı) · arama işçisi (dizin ana iş parçacığında değil), ek ayıklama sınırları (kapı kapalı), dizin kapalıyken silme · hata kaydı (kayıt anında maskeleme, 2 kelimelik parça, sahipsiz özet) · yazar zorunluluğu (form, Birleştir, Goodreads, seri tarama, Keşfet, dışa aktarma ön denetimi, kendi çıktısı Tam değiştir'den geçer) |
+
+`formYazarDoldur(page)` (v139): yazar artık zorunlu; konusu yazar olmayan form vakaları kaydetmeden önce çağırır.
+
 `testler/g138_hata_uret.js`: g138-B'nin hatayı gerçek bir dosyadan fırlatmak için yüklediği yardımcı (uygulama yüklemez).
 g138-C7 service worker güncellemesini sınarken uygulamanın kopyasını `test-results/g138/sw_kopya` altına alır
 ve kendi geçici sunucusundan servis eder (Playwright SW betik güncellemesini route ile yakalayamıyor).

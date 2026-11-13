@@ -293,6 +293,13 @@ const test = temel.extend({
 /* D2 (form katlama): ikincil form alanları #fAyrintilar içinde, yeni kitapta
    KAPALI gelir. Bu yardımcı idempotenttir — kapalıysa açar, açıksa dokunmaz
    (düzenleme modunda açık gelir; koşulsuz summary tıklaması onu KAPATIRDI). */
+/* v139 (yazar zorunluluğu): elle ekleme formu yazarsız kaydetmiyor. Konusu
+   yazar OLMAYAN eski vakalar kaydetmeden önce bunu çağırır — alan katlı
+   Ayrıntılar'da durduğu için değer doğrudan yazılır (katlama durumu, vakanın
+   sınadığı akışı değiştirmesin). Yazar kuralının kendisi g139-Y'de. */
+async function formYazarDoldur(page, yazar) {
+  await page.evaluate(y => { const a = document.getElementById('f-yazar'); if (a && !a.value.trim()) a.value = y; }, yazar || 'Test Yazar');
+}
 async function ayrintilarAc(page) {
   const d = page.locator('#fAyrintilar');
   if (!(await d.evaluate(e => e.open))) await page.click('#fAyrintilar summary');
@@ -331,4 +338,4 @@ async function silOnayla(page) {
 }
 module.exports = { test, expect, tohumla, sahteKitap, agTaklit, kameraTaklit, kameraYok,
   onaylariKabulEt, bugunISO, rafAc, rafaGec, rafYenile, ayarlarAc, gruplariAc, tehlikeAc,
-  ayrintilarAc, dosyadanYukle, jsonDosya, silOnayla };
+  ayrintilarAc, dosyadanYukle, jsonDosya, silOnayla, formYazarDoldur };
