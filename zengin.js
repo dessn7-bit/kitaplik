@@ -249,7 +249,7 @@
     if(!u || String(u).indexOf('covers.openlibrary.org') < 0) return false;
     const src = window.kapakSrc ? window.kapakSrc(u) : u;
     try{
-      const r = await fetch(src, { method: 'HEAD' });
+      const r = await fetch(src, { method: 'HEAD', referrerPolicy: 'no-referrer' });
       return r.status === 404;
     }catch(e){ return false; }
   }
@@ -2717,7 +2717,7 @@
        yapardı — üçüncü bir durum ayrı sayılır ve ekranda ayrı yazılır. */
     const src = window.kapakSrc ? window.kapakSrc(u) : u;
     try{
-      const r = await fetch(src, { method: 'HEAD' });
+      const r = await fetch(src, { method: 'HEAD', referrerPolicy: 'no-referrer' });
       return r.status === 404 ? 'olu' : (r.ok ? 'canli' : 'bilinmiyor');
     }catch(e){ return 'bilinmiyor'; }
   }

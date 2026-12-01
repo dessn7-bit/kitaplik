@@ -7,7 +7,7 @@
    (eski sözleşme; gerçek SW'de location.pathname her zaman var). */
 const SW_YOL = String((self.location && self.location.pathname) || '');
 const ONEK = SW_YOL.indexOf('/pinakes/') === 0 ? 'pinakes' : 'kitaplik';
-const CACHE = ONEK + '-v139';
+const CACHE = ONEK + '-v140';
 // OCR paketi kovası (ocr.js yönetir): ~6 MB'lik tesseract paketi kullanıcı
 // ONAYIYLA bir kez iner, buraya alınır. ASSETS'e BİLEREK girmez — ilk PWA
 // kurulumunda 6 MB indirtmek yanlış olurdu. ocr.js dosyasının kendisi (küçük
@@ -55,7 +55,7 @@ function istemciIsaretle(id) {
 
    OCR paketi (ocr/): ayrı, sürümden bağımsız kova (kk_ocr_paket_v1, kullanıcı
    onayıyla iner); paket dosyaları sürümle değişmez, bu tasarımın dışında. */
-const SURUM = CACHE.slice(ONEK.length + 1);            // 'v139'
+const SURUM = CACHE.slice(ONEK.length + 1);            // 'v140'
 const ESKI_ISTEMCI_ANAHTAR = './__sw_eski_istemciler'; // CACHE içinde JSON: { kovalar, istemciler }
 
 function kovaAc(ad) { return caches.open(ad || CACHE); }

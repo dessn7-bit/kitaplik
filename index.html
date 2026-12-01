@@ -14,7 +14,7 @@ function _iz(yer, e){ if(window.__KK_IZ) console.warn('[kk]', yer, e); }
    tembel yüklediği her dosyayı bu sürümle ister (?surum=); sw.js o sürümün
    kovasından verir — önbellekten eski sürümle açılmış sayfa, aynı oturumda
    yeni sürüm kurulsa bile kendi sürümünün dosyalarını alır (sw.js tasarım notu). */
-window.__SURUM = 'v139';
+window.__SURUM = 'v140';
 window.__surumluYol = function(yol){ return yol + (yol.indexOf('?') === -1 ? '?' : '&') + 'surum=' + window.__SURUM; };
 /* v138 TANI TAMPONU: yakalanmayan hata/red tani.js yüklenene kadar burada
    birikir (çekirdek betiğin açılış hataları da kayda girsin). tani.js tamponu
@@ -2060,7 +2060,7 @@ nav{position:fixed;bottom:0;left:0;right:0;z-index:30;display:flex;
     <div class="ol-sonuc" id="olSonuc"></div>
 
     <div class="kapak-onizle" id="kapakOnizle" style="display:none">
-      <img id="kapakImg" alt="Kapak">
+      <img id="kapakImg" alt="Kapak" referrerpolicy="no-referrer">
       <span style="font-size:.8rem;color:var(--muted)">Kapak bulundu</span>
       <button data-act="kapak-kaldir">Kaldır</button>
     </div>
@@ -3795,6 +3795,51 @@ function kapakSrc(u){
   return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'default=false';
 }
 window.kapakSrc = kapakSrc;
+/* v140 HOTLINK: uzak kapak <img>'leri referrerpolicy="no-referrer" taşır (KAPAK_REF
+   özniteliği; tek kaynak). ÖLÇÜM (1 Aralık 2026): BKM'nin görsel sunucuları
+   (bkmcdn03.witcdn.net, cdn.bkmkitap.com) Referer başlığı GELİNCE gerçek kapak
+   yerine 512×512 "HOTLINK IMAGE NOT FOUND" görseli (image/avif, 5429 bayt)
+   veriyor; Referer'siz aynı adres gerçek kapağı veriyor (mufettis-12466621-31-O.png
+   320×525 PNG). Politika SAYFA GENELİ DEĞİL, yalnız kapak isteklerinde: Google
+   Books API anahtarı HTTP referrer kısıtlı (allowedReferrers
+   https://dessn7-bit.github.io/* — gcloud ile okundu; Referer'siz istek 403
+   PERMISSION_DENIED), global <meta name="referrer"> aramayı bozardı. */
+const KAPAK_REF = ' referrerpolicy="no-referrer"';
+/* YER TUTUCU KAPAKLAR — sunucunun "kapak yok / hotlink" görseli 200 döner,
+   error tetiklenmez. Ölçüt = ADRES KÖKÜ + GÖRSEL BOYUTU (tarayıcıda görünen tek
+   bilgi; Google görsellerinde CORS yok, içerik okunamaz). Ölçüldü 1-2 Aralık 2026:
+   · bkm-hotlink: witcdn.net / bkmkitap.com, 512×512 (AVIF 5429 bayt, Referer'li
+     istek). Gerçek BKM kapakları (bkmkitap.com arama sayfasından 32 kapak +
+     mufettis): genişlik 246–320, hiçbiri kare / 512 değil.
+   · ol-bos: covers.openlibrary.org, 1×1 GIF 43 bayt (?default=false OLMADAN
+     olmayan ISBN; ?default=false ile 404). naturalWidth ≤ 1 kuralı (M1/v69)
+     zaten her kaynakta yakalar; burada denetim adı için de tanımlı.
+   · google-yok: books.google.com "image not available" PNG'si — zoom=1 128×170
+     (1269 bayt), zoom=0/2 575×750, zoom=5 57×80. Kaan'ın 23 Eylül yedeğindeki
+     63 Google kapağının 1'i bu görseli dönüyor (id=90z_ygEACAAJ, bayt bayt aynı);
+     kalan 62 gerçek kapağın hiçbiri bu boyutlarda değil (en yakın 128×171 ×6,
+     128×166 ×2). BİLİNEN SINIR: tam 128×170 gerçek bir Google kapağı yer tutucu
+     sayılır (ölçümde 0/62). */
+const KAPAK_YER_TUTUCU = [
+  { tur: 'bkm-hotlink', ad: 'BKM hotlink görseli', kok: /(^|\.)(witcdn\.net|bkmkitap\.com)$/i, boyut: [[512, 512]] },
+  { tur: 'ol-bos', ad: 'Open Library boş görseli', kok: /(^|\.)openlibrary\.org$/i, boyut: [[1, 1]] },
+  { tur: 'google-yok', ad: 'Google Books "image not available" görseli', kok: /^books\.google\.com$/i, boyut: [[128, 170], [575, 750], [57, 80]] }
+];
+/* Dönüş: yer tutucu türü ('bkm-hotlink' | 'ol-bos' | 'google-yok') ya da ''. */
+function kapakYerTutucuMu(src, w, h){
+  let kok = '';
+  try{ kok = new URL(String(src || ''), location.href).hostname; }catch(e){ return ''; }
+  const y = KAPAK_YER_TUTUCU.find(t => t.kok.test(kok) && t.boyut.some(b => b[0] === w && b[1] === h));
+  return y ? y.tur : '';
+}
+/* Yüklenmiş <img> görünür bir kapak DEĞİL mi (boş 1×1 ya da bilinen yer tutucu)? */
+function kapakGorseliBos(img){
+  if(!img || img.naturalWidth <= 1) return true;
+  return !!kapakYerTutucuMu(img.currentSrc || img.src, img.naturalWidth, img.naturalHeight);
+}
+window.KAPAK_YER_TUTUCU = KAPAK_YER_TUTUCU;
+window.kapakYerTutucuMu = kapakYerTutucuMu;
+window.kapakGorseliBos = kapakGorseliBos;
 function ktPlate(k, sinif, imgSinif){
   // Kapak önceliği listeyle aynı: yerel foto > uzak URL > kesikli yer tutucu.
   // data-ad/data-yazar: yükleme HATASINDA plateKapakYedek metni buradan alır.
@@ -3802,9 +3847,9 @@ function ktPlate(k, sinif, imgSinif){
   const veriNitelik = ` data-ad="${escAttr(k.ad)}"${k.yazar ? ` data-yazar="${escAttr(k.yazar)}"` : ''}`;
   const ic = imgSinif ? `${imgSinif} ` : '';
   if(k.kapakYerel && window.__kapak)
-    return `<div class="plate ${sinif}"${veriNitelik}><img class="${ic}kp-bekliyor" data-kp-id="${escAttr(k.id)}"${k.kapak ? ` data-kp-yedek="${escAttr(kapakSrc(k.kapak))}"` : ''} alt=""></div>`;
+    return `<div class="plate ${sinif}"${veriNitelik}><img class="${ic}kp-bekliyor" data-kp-id="${escAttr(k.id)}"${k.kapak ? ` data-kp-yedek="${escAttr(kapakSrc(k.kapak))}"` : ''}${KAPAK_REF} alt=""></div>`;
   if(k.kapak)
-    return `<div class="plate ${sinif}"${veriNitelik}><img${imgSinif ? ` class="${imgSinif}"` : ''} src="${escAttr(kapakSrc(k.kapak))}" alt="" loading="lazy"></div>`;
+    return `<div class="plate ${sinif}"${veriNitelik}><img${imgSinif ? ` class="${imgSinif}"` : ''} src="${escAttr(kapakSrc(k.kapak))}"${KAPAK_REF} alt="" loading="lazy"></div>`;
   /* iz-plate bağlamında kapaksız kitap AD-KAROSU alır (v72) — ızgara üreticisi
      plateHtml ve düşüş yolu plateKapakYedek ile aynı görsel sözleşme: metin
      karonun üzerinde. Diğer bağlamlar (p-mini/d-plate/kt-sira) adı komşusunda
@@ -3861,9 +3906,11 @@ function ktPlateHata(kap){
     /* M1 (v69): 200 + 1×1 boş görsel error ÜRETMEZ — yük SONRASI boyut denetimi.
        Kaynaktan bağımsız çalışır (OpenLibrary dışı boş görseller de yakalanır);
        yedek yolu yine TEK: plateKapakYedek. Tembel yükleme bozulmaz — denetim
-       ancak tarayıcı görseli gerçekten yüklediğinde koşar. */
-    img.addEventListener('load', () => { if(img.naturalWidth <= 1) dus(); }, { once: true });
-    if(img.getAttribute('src') && img.complete && img.naturalWidth <= 1) dus();
+       ancak tarayıcı görseli gerçekten yüklediğinde koşar.
+       v140: bilinen YER TUTUCU görseller (KAPAK_YER_TUTUCU) de boş sayılır —
+       uyarı görseli yerine kesikli çerçeve. */
+    img.addEventListener('load', () => { if(kapakGorseliBos(img)) dus(); }, { once: true });
+    if(img.getAttribute('src') && img.complete && kapakGorseliBos(img)) dus();
   });
 }
 /* ---------- Ortak Ciltli bileşenler (v47) ----------
@@ -3935,8 +3982,8 @@ function ktSiraLevhaHtml(k){
   const kapakli = k.kapak || (k.kapakYerel && window.__kapak);
   if(kapakli){
     const ic = (k.kapakYerel && window.__kapak)
-      ? `<img class="kp-bekliyor" data-kp-id="${escAttr(k.id)}"${k.kapak ? ` data-kp-yedek="${escAttr(kapakSrc(k.kapak))}"` : ''} alt="">`
-      : `<img src="${escAttr(kapakSrc(k.kapak))}" alt="" loading="lazy">`;
+      ? `<img class="kp-bekliyor" data-kp-id="${escAttr(k.id)}"${k.kapak ? ` data-kp-yedek="${escAttr(kapakSrc(k.kapak))}"` : ''}${KAPAK_REF} alt="">`
+      : `<img src="${escAttr(kapakSrc(k.kapak))}"${KAPAK_REF} alt="" loading="lazy">`;
     // data-ad/yazar: kapak hatasında plateKapakYedek levhayı tipografik yedeğe döndürür
     return `<button class="plate kt-sira-plate kt-sira-kapakli" data-act="detay" data-id="${k.id}" title="${escAttr(k.ad)}" data-ad="${escAttr(k.ad)}"${k.yazar ? ` data-yazar="${escAttr(k.yazar)}"` : ''}>${ic}</button>`;
   }
@@ -4386,8 +4433,8 @@ async function canliAra(q){
   sEl.innerHTML = adaylar.map((a, i) => {
     const uyari = adayUyarilari(a);
     return `<button class="ol-item" data-act="ol-sec" data-i="${i}">
-      ${a.kapak ? `<img src="${escAttr(a.kapak)}" alt="" loading="lazy">`
-        : '<div style="width:32px;height:46px;background:var(--surface2);border-radius:3px;flex:0 0 32px"></div>'}
+      ${a.kapak ? `<img src="${escAttr(a.kapak)}"${KAPAK_REF} alt="" loading="lazy">`
+        : `<div style="${OL_BOS_KAPAK_STIL}"></div>`}
       <div><div class="oi-ad">${esc(a.ad)}</div>
       <div class="oi-alt">${esc([a.yazar, a.yil, a.sayfa ? a.sayfa + ' sf' : '', a.kaynak]
         .filter(Boolean).join(' · '))}</div>
@@ -4396,7 +4443,19 @@ async function canliAra(q){
       </div>
     </button>`; }).join('');
   sEl._adaylar = adaylar;
+  /* v140: yer tutucu görsel (KAPAK_YER_TUTUCU) gelen aday kapaksız adayla aynı boş kutuyu alır */
+  sEl.querySelectorAll('.ol-item > img').forEach(img => {
+    const bosKoy = () => {
+      if(!img.isConnected || !kapakGorseliBos(img)) return;
+      const d = document.createElement('div');
+      d.style.cssText = OL_BOS_KAPAK_STIL;
+      img.replaceWith(d);
+    };
+    img.addEventListener('load', bosKoy, { once: true });
+    if(img.complete && img.naturalWidth) bosKoy();
+  });
 }
+const OL_BOS_KAPAK_STIL = 'width:32px;height:46px;background:var(--surface2);border-radius:3px;flex:0 0 32px';
 function araNorm(s){ return String(s||'').toLocaleLowerCase('tr').replace(/[^a-z0-9çğıöşü]+/g,''); }
 function araTekillestir(liste){
   const gorulen = new Set(), cikti = [];
@@ -4436,7 +4495,10 @@ function olSec(i){
 function kapakOnizleCiz(){
   const blok = document.getElementById('kapakOnizle');
   if(durum.formKapak){
-    document.getElementById('kapakImg').src = durum.formKapak;
+    const img = document.getElementById('kapakImg');
+    /* v140: yer tutucu görsel gelirse önizleme gösterilmez (uyarı görseli değil) */
+    img.onload = () => { if(kapakGorseliBos(img)) blok.style.display = 'none'; };
+    img.src = durum.formKapak;
     blok.style.display = 'flex';
   }else blok.style.display = 'none';
 }

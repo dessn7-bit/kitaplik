@@ -28,6 +28,13 @@
        ISBN'i (ISBN-10 ↔ ISBN-13 dönüşümü dâhil) değilse işaretlenir: kapak
        başka bir baskınındır. Kaydın ISBN'i boşsa İŞARETLENMEZ (13 kayıtta
        ISBN bilerek boş).
+   (d) KAPAK YER TUTUCU (v140) — AĞLI, bu yüzden AYRI DÜĞMEYLE ("Kapakları
+       yükleyip yer tutucu ara"); (a)–(c) ağsız kalır. Her uzak kapak,
+       listedeki gibi Referer'siz (no-referrer) ve aynı adresle (kapakSrc)
+       yüklenir; yüklenen görsel çekirdeğin KAPAK_YER_TUTUCU ölçütüne (adres
+       kökü + boyut; ölçümleri index.html'de) uyarsa işaretlenir. Yükleme
+       hatası (404 / ağ) işaret değildir, ayrı sayılır. Kendi fotoğrafı olan
+       kitap (kapakYerel) atlanır: ekranda görünen kapak fotoğraftır.
 
    KAPAK TAZELEME (tek yazan yol; kullanıcı düğmeye basınca)
    (c) bulgularında kaydın kendi ISBN'iyle kapak aranır: önce Open Library
@@ -49,7 +56,8 @@
   /* (b)'nin baktığı önekler: görev tanımı (v137) — 978-605 ve 978-625. */
   const YIL_ONEKLER = ['978605', '978625'];
   const GERI_ANAHTAR = 'kk_bd_kapak_geri_v1';   // cihaz-yerel: { t, kayitlar: { id: { eski, yeni } } }
-  const KONTROL_AD = { 'onek-yayinevi': 'ISBN öneki ↔ yayınevi', 'yil-isbn': 'Yıl ↔ ISBN dönemi', 'kapak-isbn': 'Kapak ↔ ISBN' };
+  const KONTROL_AD = { 'onek-yayinevi': 'ISBN öneki ↔ yayınevi', 'yil-isbn': 'Yıl ↔ ISBN dönemi', 'kapak-isbn': 'Kapak ↔ ISBN',
+    'kapak-yer-tutucu': 'Kapak yer tutucu' };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function bildir(m){ if(typeof toast === 'function') toast(m); }
@@ -194,7 +202,7 @@
       }
     }
     for(const b of bulgular) b.kontrolAd = KONTROL_AD[b.kontrol];
-    const sira = { 'kapak-isbn': 0, 'yil-isbn': 1, 'onek-yayinevi': 2 };
+    const sira = { 'kapak-isbn': 0, 'kapak-yer-tutucu': 1, 'yil-isbn': 2, 'onek-yayinevi': 3 };
     bulgular.sort((x, y) => (sira[x.kontrol] - sira[y.kontrol]) || x.ad.localeCompare(y.ad, 'tr'));
     return { ozet, bulgular };
   }
@@ -211,14 +219,83 @@
     const s = denetle(veri.kitaplar, tablo);
     son = { tarih: new Date().toISOString(), ozet: s.ozet, bulgular: s.bulgular, aralikTarih: tablo.tarih || '' };
     kapakDurum = {};
+    yt = null;
     return son;
+  }
+
+  /* ---------- (d) KAPAK YER TUTUCU TARAMASI (ağlı, düğmeyle) ---------- */
+  let yt = null;   // { toplam, bakilan, bulunan, yuklenemeyen, atlanan, kosuyor, durdu }
+  /* Görseli listedeki gibi yükler: Referer'siz, kapakSrc süzgecinden geçmiş adres.
+     Zaman aşımı YOK (ölçülmemiş bir eşik koymamak için): tarayıcı her yüklemeyi
+     load ya da error ile bitirir; kullanıcı Durdur'la kesebilir. */
+  function gorselOlc(src){
+    return new Promise(coz => {
+      const im = new Image();
+      im.onload = () => coz({ durum: 'yuklendi', w: im.naturalWidth, h: im.naturalHeight });
+      im.onerror = () => coz({ durum: 'yuklenemedi' });
+      im.referrerPolicy = 'no-referrer';
+      im.src = src;
+    });
+  }
+  function ytAdaylar(){
+    return (veri.kitaplar || []).filter(k => k && !k.kapakYerel && /^https?:\/\//i.test(String(k.kapak || '')));
+  }
+  async function yerTutucuTara(){
+    if(!son || kosuyor) return null;
+    const hedef = son;
+    const tutucuMu = window.kapakYerTutucuMu, kaynak = window.kapakSrc || (u => u);
+    if(typeof tutucuMu !== 'function'){ bildir('Yer tutucu ölçütü yüklenemedi'); return null; }
+    const liste = ytAdaylar();
+    const atlanan = (veri.kitaplar || []).filter(k => k && k.kapakYerel && k.kapak).length;
+    /* yeniden tarama: önceki (d) bulguları silinir, tek sonuç kalır */
+    hedef.bulgular = hedef.bulgular.filter(b => b.kontrol !== 'kapak-yer-tutucu');
+    yt = { toplam: liste.length, bakilan: 0, bulunan: 0, yuklenemeyen: 0, atlanan, kosuyor: true, durdu: false };
+    kosuyor = true; durdur = false;
+    ciz();
+    try{
+      for(const k of liste){
+        if(durdur || son !== hedef){ yt.durdu = true; break; }
+        const adres = String(k.kapak);
+        const src = kaynak(adres);
+        const o = await gorselOlc(src);
+        if(o.durum === 'yuklenemedi') yt.yuklenemeyen++;
+        else{
+          const tur = tutucuMu(src, o.w, o.h);
+          /* await sonrası: kayıt bu arada değiştiyse işaretlenmez */
+          const taze = (veri.kitaplar || []).find(x => String(x.id) === String(k.id));
+          if(tur && taze && taze.kapak === adres){
+            const t = (window.KAPAK_YER_TUTUCU || []).find(x => x.tur === tur);
+            yt.bulunan++;
+            hedef.bulgular.push({ kitapId: String(k.id), ad: String(k.ad || ''), yazar: String(k.yazar || ''),
+              isbn: String(k.isbn || ''), yayinevi: String(k.yayinevi || ''), yil: k.yil || null, kapak: adres,
+              kontrol: 'kapak-yer-tutucu', kontrolAd: KONTROL_AD['kapak-yer-tutucu'], deger: adres,
+              yerTutucu: tur, boyut: o.w + '×' + o.h,
+              neden: 'Bu adres gerçek kapak yerine ' + (t ? t.ad : tur) + ' veriyor (' + o.w + '×' + o.h +
+                '). Listede kapaksız gösteriliyor (kesikli çerçeve); kayıt değiştirilmedi.' });
+          }
+        }
+        yt.bakilan++;
+        ciz();
+      }
+      const sira = { 'kapak-isbn': 0, 'kapak-yer-tutucu': 1, 'yil-isbn': 2, 'onek-yayinevi': 3 };
+      hedef.bulgular.sort((x, y) => (sira[x.kontrol] - sira[y.kontrol]) || x.ad.localeCompare(y.ad, 'tr'));
+      bildir(yt.bakilan + ' kapak yüklendi: ' + yt.bulunan + ' yer tutucu, ' + yt.yuklenemeyen + ' yüklenemedi');
+      return Object.assign({}, yt);
+    }finally{
+      yt.kosuyor = false;
+      kosuyor = false;
+      ciz();
+    }
   }
   function disaGovde(){
     if(!son) return null;
     return { tur: 'pinakes-baski-denetimi', surum: 1, tarih: son.tarih,
       kaynaklar: { isbn13Yil: ISBN13_YIL + ' — International ISBN Agency, https://www.isbn-international.org/content/what-isbn/10',
-        isbnAralik: 'International ISBN Agency Range Message, ' + son.aralikTarih },
+        isbnAralik: 'International ISBN Agency Range Message, ' + son.aralikTarih,
+        kapakYerTutucu: 'adres kökü + görsel boyutu, ölçüm 1–2 Aralık 2026 (index.html KAPAK_YER_TUTUCU)' },
       ozet: son.ozet,
+      yerTutucuTarama: yt ? { toplam: yt.toplam, bakilan: yt.bakilan, bulunan: yt.bulunan,
+        yuklenemeyen: yt.yuklenemeyen, kendiFotografiAtlanan: yt.atlanan, yarida: yt.durdu } : null,
       bulgular: son.bulgular.map(b => Object.assign({}, b, kapakDurum[b.kitapId] && b.kontrol === 'kapak-isbn'
         ? { tazeleme: kapakDurum[b.kitapId] } : {})) };
   }
@@ -235,7 +312,7 @@
   /* Open Library'de bu ISBN'in kapağı var mı: 'var' | 'yok' (404) | 'bilinmiyor' */
   async function olKapakVarMi(i13){
     try{
-      const r = await fetch('https://covers.openlibrary.org/b/isbn/' + i13 + '-M.jpg?default=false', { method: 'HEAD' });
+      const r = await fetch('https://covers.openlibrary.org/b/isbn/' + i13 + '-M.jpg?default=false', { method: 'HEAD', referrerPolicy: 'no-referrer' });
       return r.status === 404 ? 'yok' : (r.ok ? 'var' : 'bilinmiyor');
     }catch(e){ return 'bilinmiyor'; }
   }
@@ -385,13 +462,17 @@
     if(!g || !son) return;
     const o = son.ozet, n = son.bulgular.length, geri = geriOku();
     const ozet = '<b>' + o.kitapSayi + '</b> kitap denetlendi · <b id="bdToplam">' + n + '</b> işaret: ' +
-      'kapak ↔ ISBN <b>' + o.kapakIsbn + '</b> · yıl ↔ ISBN dönemi <b>' + o.yilIsbn + '</b> · ISBN öneki ↔ yayınevi <b>' + o.onekYayinevi + '</b>';
+      'kapak ↔ ISBN <b>' + o.kapakIsbn + '</b> · kapak yer tutucu ' +
+      (yt && !yt.kosuyor ? '<b id="bdYtSayi">' + yt.bulunan + '</b>' + (yt.durdu ? ' (yarıda)' : '') : '(taranmadı)') + ' · yıl ↔ ISBN dönemi <b>' + o.yilIsbn + '</b> · ISBN öneki ↔ yayınevi <b>' + o.onekYayinevi + '</b>';
     const not = 'Denetim hiçbir kaydı değiştirmedi. ' + o.isbnsiz + ' kayıtta ISBN, ' + o.yilsiz + ' kayıtta yıl boş — bunlar çelişki sayılmaz. ' +
       'Önek kontrolü ' + o.onekSayi + ' ayrı yayıncı önekine baktı; ' + o.tekKayitliOnek + ' önek tek kayıtlı, ' + o.cogunluksuzOnek +
       ' önekte çoğunluk yok (işaretlenmedi)' + (o.onekCozulemeyen ? '; ' + o.onekCozulemeyen + ' ISBN\'in öneki aralık tablosunda tanımsız' : '') +
       '. "ISBN öneki ↔ yayınevi" bir hüküm değil işarettir: devralma ve alt marka aynı öneki farklı adla taşıyabilir.';
     let ilerlemeHtml = '';
+    /* v140: kosuyor yer tutucu taramasında da true — tazeleme satırı yalnız kendi koşusunu "sürüyor" gösterir */
+    const tazeleSuruyor = kosuyor && !(yt && yt.kosuyor);
     if(ilerleme){
+      const kosuyor = tazeleSuruyor;
       const yuzde = ilerleme.toplam ? Math.round(ilerleme.bakilan * 100 / ilerleme.toplam) : 100;
       ilerlemeHtml = '<div class="bd-ozet" id="bdIlerleme">' + (kosuyor ? 'Kapaklar aranıyor: ' : 'Kapak tazeleme: ') +
         ilerleme.bakilan + ' / ' + ilerleme.toplam + ' · <b>' + ilerleme.yazilan + '</b> kendi kapağı yazıldı · <b>' +
@@ -399,10 +480,19 @@
         (ilerleme.olculemeyen ? ' · ' + ilerleme.olculemeyen + ' ölçülemedi' : '') + '</div>' +
         (kosuyor ? '<div class="ilerleme"><div style="width:' + yuzde + '%"></div></div>' : '');
     }
+    if(yt){
+      const yuzde = yt.toplam ? Math.round(yt.bakilan * 100 / yt.toplam) : 100;
+      ilerlemeHtml += '<div class="bd-ozet" id="bdYtIlerleme">' + (yt.kosuyor ? 'Kapaklar yükleniyor: ' : 'Yer tutucu taraması: ') +
+        yt.bakilan + ' / ' + yt.toplam + ' · <b>' + yt.bulunan + '</b> yer tutucu · ' + yt.yuklenemeyen + ' yüklenemedi' +
+        (yt.atlanan ? ' · ' + yt.atlanan + ' kitapta kendi fotoğrafı var (bakılmadı)' : '') + '</div>' +
+        (yt.kosuyor ? '<div class="ilerleme"><div style="width:' + yuzde + '%"></div></div>' : '');
+    }
     const dugmeler = [];
     if(kosuyor) dugmeler.push('<button class="btn btn-cerceve" data-act="bd-durdur">Durdur</button>');
     else{
       if(n) dugmeler.push('<button class="btn btn-cerceve" data-act="bd-json">Listeyi JSON indir</button>');
+      const ytN = ytAdaylar().length;
+      if(ytN) dugmeler.push('<button class="btn btn-cerceve" data-act="bd-yt-tara">Kapakları yükleyip yer tutucu ara (' + ytN + ')</button>');
       const kalan = adaylar().filter(b => !(kapakDurum[b.kitapId] && kapakDurum[b.kitapId].durum === 'yazildi')).length;
       if(kalan) dugmeler.push('<button class="btn btn-cerceve" data-act="bd-kapak-tazele">Kapakları kendi ISBN\'iyle yeniden ara (' + kalan + ')</button>');
       if(geri) dugmeler.push('<button class="btn btn-cerceve" data-act="bd-kapak-geri">Kapak değişikliğini geri al (' +
@@ -446,12 +536,13 @@
         break;
       }
       case 'bd-kapak-tazele': kapakTazele(); break;
+      case 'bd-yt-tara': yerTutucuTara(); break;
       case 'bd-durdur': durdur = true; break;
       case 'bd-kapak-geri': kapakGeriAl(); break;
     }
   });
 
   window.__baski = { denetle, denetimCalistir, disaGovde, isbn13, onekCoz, kapakIsbn, tabloYukle, kendiKapagiBul,
-    kapakTazele, kapakGeriAl, adaylar, son: () => son, kapakDurum: () => kapakDurum,
+    kapakTazele, kapakGeriAl, adaylar, yerTutucuTara, yt: () => yt, son: () => son, kapakDurum: () => kapakDurum,
     ISBN13_YIL, YIL_ONEKLER, GERI_ANAHTAR };
 })();

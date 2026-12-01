@@ -4,7 +4,7 @@ Her sürüm raporunun sonunda bu dosyanın güncel hâli özetlenir. Çözülen 
 **tarihiyle** "Çözülenler" bölümüne iner. Her açık madde: ne · neden askıda ·
 çözmek için ne gerekiyor · insan işi gerekiyorsa tam olarak ne.
 
-Son güncelleme: 13 Kasım 2026, v139.
+Son güncelleme: 2 Aralık 2026, v140.
 
 ---
 
@@ -71,9 +71,31 @@ Son güncelleme: 13 Kasım 2026, v139.
 - **Çözmek için:** bfcache'in açık olduğu gerçek tarayıcıda elle deneme ya da Chrome DevTools "Back/forward cache" testi.
 - **İnsan işi:** isteğe bağlı — telefonda: uygulamayı aç, başka bir sayfaya git, geri dön (yeni sürüm yayınlandıktan sonra).
 
+### A12 — Google "image not available" tespiti yalnız boyuta bakıyor (v140)
+- **Ne:** Google Books kapak görselinde CORS yok; tarayıcı içeriği okuyamaz, yalnız boyutu görür. Ölçüt: books.google.com + 128×170 (zoom=1), 575×750 (zoom=0/2), 57×80 (zoom=5). Tam bu boyutta GERÇEK bir Google kapağı yer tutucu sayılır ve kesikli çerçeveyle gösterilir.
+- **Ölçüm:** 23 Eylül yedeğindeki 63 Google kapağının 62 gerçeği arasında bu boyutta olan 0 (en yakın 128×171 ×6, 128×166 ×2).
+- **Çözmek için:** içerik denetimi (CORS'lu bir ara sunucu ya da worker'da özet karşılaştırması) — yeni dış uç gerektirir.
+- **İnsan işi:** yok; yanlış işaret görülürse Kaan'ın bildirmesi.
+
+### A13 — Yer tutucu taraması Baskı denetiminde AYRI DÜĞMEYLE çalışıyor (v140, VARSAYIM)
+- **Ne:** Baskı denetimi ağsız ve kendiliğinden çalışmaz (v137 sözleşmesi). Yer tutucu taraması her kapağı yüklemek zorunda (ağlı), bu yüzden denetim penceresinde "Kapakları yükleyip yer tutucu ara (N)" düğmesine bağlandı; denetim açılınca kendiliğinden başlamaz. Listedeki gösterim (kesikli çerçeve) ise düğme beklemeden her yüklemede çalışır.
+- **İnsan işi:** Kaan isterse tarama denetimle birlikte kendiliğinden başlatılabilir (tek satırlık değişiklik + test).
+
+### A14 — Kütüphanede yer tutucu kapaklı kayıtlar duruyor; kayıtlar değiştirilmedi (v140)
+- **Ne:** 23 Eylül yedeğinde 1 Google kaydı yer tutucu dönüyor (id=90z_ygEACAAJ). Görev metnindeki 70 BKM kaydı (Claude ölçümü, 1 Aralık) bu sürümden sonra gerçek kapağı göstermeli; v140 kayıtların `kapak` alanına dokunmaz, yer tutucu bulguları kendi-ISBN kapak tazelemesine bağlanmadı (o yol yalnız "kapak ↔ ISBN" bulgularını tazeler).
+- **Çözmek için:** yer tutucu bulgular için de "kendi ISBN'iyle yeniden ara" (mevcut tazeleme yolu, önce yedek + geri al) — ayrı iş.
+- **İnsan işi:** Ayarlar ▸ Zenginleştir ▸ Baskı denetimi ▸ "Kapakları yükleyip yer tutucu ara" ile listeyi görmek.
+
+### A15 — BKM'nin hotlink davranışı değişirse (v140)
+- **Ne:** Düzeltme tarayıcının Referer göndermemesine dayanıyor; BKM ileride Referer'siz isteği de engellerse (ör. yalnız kendi alan adından gelen Referer'e izin) kapaklar yine 512×512 yer tutucuya düşer — o zaman listede kesikli çerçeve görünür (tespit çalışır), gerçek kapak görünmez.
+- **Çözmek için:** kapağı kullanıcının kendi kopyası olarak saklamak (ör. içe aktarmada indirip IndexedDB'ye) — bot korumasını atlatma DEĞİL, ama depolama ve telif kararı gerektirir.
+- **İnsan işi:** öyle bir durumda karar Kaan'da.
+
 ---
 
 ## Çözülenler
+
+- **2 Aralık 2026 (v140) — BKM kapakları "HOTLINK IMAGE NOT FOUND" görünüyordu:** uzak kapak gösteren her `<img>` ve kapak HEAD isteği Referer'siz (`no-referrer`); sayfa geneli politika yok (Google Books anahtarı referrer kısıtlı). Yer tutucu görseller (BKM 512×512, Open Library 1×1, Google 128×170…) listede kesikli çerçeveye döner, Baskı denetimi düğmeyle tarar. Canlı doğrulama raporda.
 
 - **13 Kasım 2026 (v139) — v138-3 Dizin kaydı takılması:** dizin Web Worker'a taşındı; kayıt sırasında ana iş parçacığında uzun görev 0 (önce: 4× yavaşta 1,7–2,8 sn kayıt ana iş parçacığında).
 - **13 Kasım 2026 (v139) — v138-5 Sürüm karışma penceresi:** sayfa tembel yüklediği dosyayı kendi sürümüyle ister (`?surum=`), SW o sürümün kovasından verir; eski kova o sürümle açık sayfa kalmayınca silinir; kovaya yalnız kurulumda (ve aynı sürümün HTML'i) yazılır; kurulum dosyaları tarayıcı önbelleğini atlayarak indirir ve sayfanın sürümünü denetler; gezinmede sayfa sunucuya doğrulatılır (eski HTML tarayıcı önbelleğinden açılmaz); kovası silinmiş eski sürüme yeni dosya verilmez (504); düşen kurulum etkin kovayı silmez; eski SW yalnız kendinden KÜÇÜK sürüm kovalarını siler (kurulmakta olan yeni sürümün kovasına dokunmaz), yarıda kalmış kurulumun geçici kovası da sonraki sürümde silinir. Gerçek service worker testleriyle ve vm vakalarıyla doğrulandı (g139-V1…V4, S1–S5). Kalan: A10, A11.

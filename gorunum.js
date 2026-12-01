@@ -326,12 +326,16 @@
       // M1 (v69): 200 + 1×1 boş görsel error üretmez — yük SONRASI boyut denetimi
       // (çekirdek ktPlateHata ile aynı kural; yedek yolu yine tek: yedekSirtKoy
       // → window.plateKapakYedek).
-      img.addEventListener('load', () => { if(img.naturalWidth <= 1) yedekSirtKoy(img); }, { once: true });
+      // v140: bilinen yer tutucu görseller de boş sayılır (çekirdek kapakGorseliBos — tek ölçüt).
+      const bos = () => window.kapakGorseliBos ? window.kapakGorseliBos(img) : img.naturalWidth <= 1;
+      img.addEventListener('load', () => { if(bos()) yedekSirtKoy(img); }, { once: true });
       // src'siz yerel-kapak img'leri (kapak.js dolduracak) erken-düşme sayılmaz:
       // src yokken complete=true + naturalWidth=0 normaldir, yedeğe çevrilmemeli.
-      if(img.getAttribute('src') && img.complete && img.naturalWidth <= 1) yedekSirtKoy(img);
+      if(img.getAttribute('src') && img.complete && bos()) yedekSirtKoy(img);
     });
   }
+  /* v140: uzak kapak isteği Referer taşımaz (BKM hotlink — çekirdek KAPAK_REF açıklaması). */
+  const REF = ' referrerpolicy="no-referrer"';
   function plateHtml(k, sinif){
     // Kapak önceliği: yerel fotoğraf > uzak URL > kesikli yer tutucu (izgarada + tam ad).
     // İzgara img'i .iz-kapak adını taşımaya devam eder (g12/g23 seçici sözleşmesi).
@@ -344,9 +348,9 @@
       (k.yazar ? ' data-yazar="' + kacir(k.yazar) + '"' : '');
     if(k.kapakYerel && window.__kapak)
       return '<div class="plate ' + sinif + '"' + veriNitelik + '><img class="' + imgSinif + ' kp-bekliyor" data-kp-id="' + kacir(k.id) + '"' +
-        (k.kapak ? ' data-kp-yedek="' + kacir(kSrc) + '"' : '') + ' alt=""></div>';
+        (k.kapak ? ' data-kp-yedek="' + kacir(kSrc) + '"' : '') + REF + ' alt=""></div>';
     if(k.kapak)
-      return '<div class="plate ' + sinif + '"' + veriNitelik + '><img class="' + imgSinif + '" src="' + kacir(kSrc) + '" alt="" loading="lazy"></div>';
+      return '<div class="plate ' + sinif + '"' + veriNitelik + '><img class="' + imgSinif + '" src="' + kacir(kSrc) + '"' + REF + ' alt="" loading="lazy"></div>';
     if(sinif === 'iz-plate')
       return '<div class="plate iz-plate p-bos"><div class="iz-yedek">' + kacir(k.ad) + '</div></div>';
     return '<div class="plate ' + sinif + ' p-bos" aria-hidden="true"></div>';

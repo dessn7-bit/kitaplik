@@ -123,8 +123,14 @@ test.describe('G139-V2 kurulum HTTP önbelleğinden bayat dosya almaz', () => {
       d.yaz('index.html', s => s.replace("window.__SURUM = '" + SURUM + "'", "window.__SURUM = 'v999'"));
       d.yaz('minisearch.js', s => s.replace('SURUM_ISARETI:' + SURUM, 'SURUM_ISARETI:v999'));
       await page.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update()));
-      await expect.poll(() => page.evaluate(async () => (await caches.keys()).includes('kitaplik-v999') &&
-        !!(await (await caches.open('kitaplik-v999')).match('./index.html'))), { timeout: 30000 }).toBe(true);
+      /* v140: kurulum dosyaları kovaya TEK TEK kopyalar (sw.js install); yalnız
+         index.html'i beklemek minisearch.js henüz yokken okumaya yol açıyordu
+         (yük altında kararsızdı, v139 koduyla da). İkisi de gelene kadar beklenir. */
+      await expect.poll(() => page.evaluate(async () => {
+        if (!(await caches.keys()).includes('kitaplik-v999')) return false;
+        const c = await caches.open('kitaplik-v999');
+        return !!(await c.match('./index.html')) && !!(await c.match('./minisearch.js'));
+      }), { timeout: 30000 }).toBe(true);
       const kova = await page.evaluate(async () => {
         const c = await caches.open('kitaplik-v999');
         const html = await (await c.match('./index.html')).text();

@@ -141,6 +141,9 @@ async function agTaklit(page, ayar) {
   await page.route('**/*', route => {
     const url = route.request().url();
     if (url.startsWith('http://127.0.0.1:8124')) return route.continue();
+    /* v140: sahte CDN (sunucu.js, 8125) gerçek yerel sunucuya gider — Referer'e
+       göre iki farklı görsel verir; istek başlıklarına dokunulmaz. */
+    if (url.startsWith('http://127.0.0.1:8125/sahte-cdn/')) return route.continue();
     const a = page.__agAyar;
     if (url.includes('googleapis.com/books')) {
       sayac.google++; sayac.sonGoogleUrl = url;

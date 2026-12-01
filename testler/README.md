@@ -61,6 +61,12 @@ koşar (temiz localStorage), service worker **engellidir** (`serviceWorkers:'blo
 
 | g139_surum_ek_yazar | v139: sürüm karışması (GERÇEK service worker: eski sürümle açık sayfa + yeni sürüm kurulumu → tembel modül eski sürümden, yenileyince yeni, eski kova sonra silinir, çevrimdışı) + vm (sürümlü istek, kova saflığı) · arama işçisi (dizin ana iş parçacığında değil), ek ayıklama sınırları (kapı kapalı), dizin kapalıyken silme · hata kaydı (kayıt anında maskeleme, 2 kelimelik parça, sahipsiz özet) · yazar zorunluluğu (form, Birleştir, Goodreads, seri tarama, Keşfet, dışa aktarma ön denetimi, kendi çıktısı Tam değiştir'den geçer) |
 
+| g140_kapak_hotlink | v140: uzak kapak `<img>`'leri `referrerpolicy="no-referrer"` (liste/ızgara/yoğun/SIRADA/Ana Sayfa/detay/Keşfet/arama sonucu/form önizleme/yerel-foto yedeği — sahte CDN'de 320×525, günlükte Referer yok) · kapak HEAD istekleri Referer'siz · sayfa geneli politika yok, Google Books isteği Referer taşır · yer tutucu kapak tespiti (BKM 512×512, OL 1×1, Google 128×170…; başka kök / gerçek kapak yakalanmaz) listede kesikli çerçeve + Baskı denetimi taraması (551/320 px) · kaynak taraması · senkron şeması değişmedi |
+
+**Sahte CDN (v140):** `testler/sunucu.js` 8124'e ek olarak `127.0.0.1:8125`'i de dinler (ayrı köken). `/sahte-cdn/<yol>`
+Referer gelirse 512×512, gelmezse 320×525 PNG verir; `/gunluk` her isteğin yolunu ve Referer'ini JSON döndürür.
+`agTaklit` bu adrese giden isteği gerçek sunucuya geçirir. Görseller `testler/sahte_gorsel.js` ile üretilir (depoda ikili dosya yok).
+
 `formYazarDoldur(page)` (v139): yazar artık zorunlu; konusu yazar olmayan form vakaları kaydetmeden önce çağırır.
 
 `testler/g138_hata_uret.js`: g138-B'nin hatayı gerçek bir dosyadan fırlatmak için yüklediği yardımcı (uygulama yüklemez).

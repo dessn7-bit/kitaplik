@@ -189,6 +189,7 @@
       return;
     }
     // yerel fotoğraf yok/okunamadı → uzak kapak → o da yoksa error tetikle (sırt/sakla)
+    img.referrerPolicy = 'no-referrer';   // v140: uzak yedek kapak Referer'siz (BKM hotlink)
     img.src = img.dataset.kpYedek || BOS_KAYNAK;
   }
   function tara(){
