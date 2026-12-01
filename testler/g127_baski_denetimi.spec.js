@@ -200,7 +200,9 @@ test.describe('G127 baskı denetimi (v137)', () => {
 
   test('E) kapak tazeleme: önce yedek; kendi ISBN\'iyle bulunan yazılır (OL → zincir); bulunamayınca ESKİ KAPAK DURUR; geri al tek dokunuş', async ({ page }) => {
     const sorulan = [];
-    await tazelemeHazirla(page, url => { sorulan.push(url); return url.includes(K_OL) ? 200 : 404; }, gbYanit);
+    /* v140: yalnız tazelemenin HEAD'i sayılır — listedeki kapak <img>'lerinin GET'i
+       (ör. 'temiz' kitabın kendi kapağı) zamanlamaya göre araya giriyordu */
+    await tazelemeHazirla(page, (url, yontem) => { if (yontem === 'HEAD') sorulan.push(url); return url.includes(K_OL) ? 200 : 404; }, gbYanit);
     const once = await page.evaluate(() => JSON.parse(JSON.stringify(veri.kitaplar)));
     await page.click('#bdOrtu [data-act="bd-kapak-tazele"]');
     await expect(page.locator('#toast')).toContainText('2 kitapta kendi baskısının kapağı yazıldı, 1 kitapta bulunamadı', { timeout: 20000 });
